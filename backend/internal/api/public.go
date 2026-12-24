@@ -1,0 +1,195 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Mr-losfer/polaris-geo/backend/internal/ai"
+	"github.com/Mr-losfer/polaris-geo/backend/internal/stats"
+	"github.com/Mr-losfer/polaris-geo/backend/internal/store"
+)
+
+func requestScheme(r *http.Request, trustProxy bool) string {
+	if r.TLS != nil {
+		return "https"
+	}
+	if trustProxy {
+		if xf := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); xf != "" {
+			first := strings.ToLower(strings.TrimSpace(strings.Split(xf, ",")[0]))
+			if first == "http" || first == "https" {
+				return first
+			}
+		}
+	}
+	return "http"
+}
+
+// siteBaseURL returns the absolute site origin: settings site.url, or derived from request Host.
+func (s *Server) siteBaseURL(r *http.Request, site siteSettings) string {
+	if u := strings.TrimRight(strings.TrimSpace(site.SiteURL), "/"); u != "" {
+		return u
+	}
+	return requestScheme(r, s.cfg.TrustProxy) + "://" + r.Host
+}
+
+func (s *Server) writeNotFoundHTML(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	w.WriteHeader(http.StatusNotFound)
+	_ = notFoundTmpl.Execute(w, nil)
+}
+
+func (s *Server) handleTJS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write([]byte(tjsContent))
+}
+
+func (s *Server) handleBlog(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
+	if slug == "" {
+		s.writeNotFoundHTML(w, r)
+		return
+	}
+	art, err := s.st.GetPublishedArticleBySlug(slug)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			s.writeNotFoundHTML(w, r)
+			return
+		}
+		s.logger.Error("blog page load failed", "slug", slug, "error", err.Error())
+		s.writeNotFoundHTML(w, r)
+		return
+	}
+	site := s.loadSiteSettings()
+	base := s.siteBaseURL(r, site)
+	siteName := strings.TrimSpace(site.SiteName)
+	if siteName == "" {
+		siteName = "Polaris GEO"
+	}
+	lang := strings.TrimSpace(site.DefaultLanguage)
+	if lang == "" {
+		lang = "zh-CN"
+	}
+	loc := stats.LoadLocation(site.Timezone)
+
+	pub := art.CreatedAt
+	if art.PublishedAt.Valid && art.PublishedAt.Int64 > 0 {
+		pub = art.PublishedAt.Int64
+	}
+	updated := art.UpdatedAt
+	if updated <= 0 {
+		updated = pub
+	}
+	pubTime := time.Unix(pub, 0)
+	updTime := time.Unix(updated, 0)
+	publishedISO := pubTime.UTC().Format(time.RFC3339)
+	updatedISO := updTime.UTC().Format(time.RFC3339)
+
+	faq := parseFAQ(art.FAQJSON)
+	schemaStr := ""
+	if trimmed := strings.TrimSpace(art.SchemaJSON); trimmed != "" {
+		var probe any
+		if err := json.Unmarshal([]byte(trimmed), &probe); err == nil && probe != nil {
+			if b, merr := json.Marshal(probe); merr == nil {
+				schemaStr = string(b)
+			}
+		}
+	}
+	if schemaStr == "" {
+		brand := site.BrandName
+		if brand == "" {
+			brand = siteName
+		}
+		schemaStr = ai.MarshalSchema(ai.SchemaInput{
+			Title: art.Title, Description: art.MetaDescription, Slug: art.Slug, SiteURL: base,
+			SiteName: siteName, Brand: brand, Author: site.DefaultAuthor, Language: lang,
+			Keyword: art.Keyword, TargetURL: art.TargetURL, FAQ: faq,
+			PublishedAt: pub, UpdatedAt: updated,
+		})
+	}
+
+	metaDesc := strings.TrimSpace(art.MetaDescription)
+	if metaDesc == "" {
+		metaDesc = strings.TrimSpace(art.Excerpt)
+	}
+	author := strings.TrimSpace(site.DefaultAuthor)
+	if author == "" {
+		author = strings.TrimSpace(site.BrandName)
+	}
+	if author == "" {
+		author = siteName
+	}
+	reading := art.ReadingMinutes
+	if reading <= 0 {
+		_, cjk, latin := ai.CountWords(art.ContentMD)
+		reading = ai.ReadingMinutes(cjk, latin)
+	}
+	if reading <= 0 {
+		reading = 1
+	}
+	cta := strings.TrimSpace(site.DefaultCTA)
+	if cta == "" {
+		cta = "想了解更多？欢迎联系我们获取针对性的建议。"
+	}
+	ctaURL := strings.TrimSpace(art.TargetURL)
+	if ctaURL == "" {
+		ctaURL = "/"
+	}
+	faqViews := make([]FAQView, 0, len(faq))
+	for _, f := range faq {
+		faqViews = append(faqViews, FAQView{Q: f.Q, A: f.A})
+	}
+
+	related := make([]blogRelatedItem, 0, 3)
+	if rel, rerr := s.st.RelatedArticles(art.ID, art.Keyword, 3); rerr == nil {
+		for _, a := range rel {
+			excerpt := strings.TrimSpace(a.Excerpt)
+			if excerpt == "" {
+				excerpt = ai.PlainExcerpt(a.ContentMD, 80)
+			}
+			related = append(related, blogRelatedItem{
+				Title:   a.Title,
+				URL:     base + "/blog/" + url.PathEscape(a.Slug),
+				Excerpt: ai.TruncateRunes(excerpt, 80),
+			})
+		}
+	}
+
+	canonical := base + "/blog/" + url.PathEscape(art.Slug)
+	data := blogPageData{
+		Lang:            lang,
+		Title:           art.Title + " — " + siteName,
+		SiteName:        siteName,
+		SiteDescription: site.SiteDescription,
+		MetaDescription: metaDesc,
+		Canonical:       canonical,
+		PublishedISO:    publishedISO,
+		UpdatedISO:      updatedISO,
+		PublishedDate:   pubTime.In(loc).Format("2006-01-02"),
+		Author:          author,
+		ReadingMinutes:  reading,
+		ContentHTML:     template.HTML(art.ContentHTML),
+		FAQ:             faqViews,
+		SchemaJS:        template.JS(schemaStr),
+		CTA:             cta,
+		CTAURL:          ctaURL,
+		Related:         related,
+		CurrentYear:     time.Now().In(loc).Year(),
+		CSS:             template.CSS(blogCSS),
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	w.WriteHeader(http.StatusOK)
+	if err := blogTmpl.Execute(w, data); err != nil {
+		s.logger.Error("render blog page failed", "slug", slug, "error", err.Error())
+	}
+}
