@@ -60,11 +60,14 @@ func upstreamError(body []byte, status int) error {
 
 type chatResponse struct {
 	Choices []struct {
-		Message struct {
-			Content string `json:"content"`
+		FinishReason string `json:"finish_reason"`
+		Message      struct {
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoning_content"`
 		} `json:"message"`
 		Delta struct {
-			Content string `json:"content"`
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoning_content"`
 		} `json:"delta"`
 	} `json:"choices"`
 	Error *struct {
@@ -130,6 +133,9 @@ func parseNonStream(body io.Reader, onDelta func(string)) (string, error) {
 	}
 	out := cr.Choices[0].Message.Content
 	if strings.TrimSpace(out) == "" {
+		if cr.Choices[0].FinishReason == "length" {
+			return "", fmt.Errorf("AI 输出被 max_tokens 截断（推理型模型会先消耗额度进行思考）；请在「设置 → AI 配置」中将 max_tokens 提高到 16384 或更高")
+		}
 		return "", fmt.Errorf("AI 服务返回内容为空")
 	}
 	if onDelta != nil {

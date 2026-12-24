@@ -26,7 +26,7 @@ func LoadSettings(st *store.Store) Settings {
 		APIKey:       st.EncryptedSetting("ai.api_key"),
 		Model:        st.StringSetting("ai.model", "gpt-4o-mini"),
 		Temperature:  st.FloatSetting("ai.temperature", 0.7),
-		MaxTokens:    st.IntSetting("ai.max_tokens", 4096),
+		MaxTokens:    st.IntSetting("ai.max_tokens", 16384),
 		SystemPrompt: st.StringSetting("ai.system_prompt", ""),
 		Enabled:      st.BoolSetting("ai.enabled", true),
 	}

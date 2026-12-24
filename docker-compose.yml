@@ -17,7 +17,7 @@ services:
     build:
       context: .
       args:
-        VERSION: "v0.1.0"
+        VERSION: "v0.1.1"
         COMMIT: "${POLARIS_BUILD_COMMIT:-local}"
         BUILD_TIME: "${POLARIS_BUILD_TIME:-unknown}"
     container_name: polaris-geo

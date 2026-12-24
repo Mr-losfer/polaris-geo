@@ -14,6 +14,7 @@ func (c *Client) parseStream(body io.Reader, onDelta func(string)) (string, erro
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	var sb strings.Builder
+	finishReason := ""
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, ":") {
@@ -39,6 +40,9 @@ func (c *Client) parseStream(body io.Reader, onDelta func(string)) (string, erro
 		if len(cr.Choices) == 0 {
 			continue
 		}
+		if cr.Choices[0].FinishReason != "" {
+			finishReason = cr.Choices[0].FinishReason
+		}
 		delta := cr.Choices[0].Delta.Content
 		if delta == "" {
 			delta = cr.Choices[0].Message.Content
@@ -55,6 +59,9 @@ func (c *Client) parseStream(body io.Reader, onDelta func(string)) (string, erro
 	}
 	out := sb.String()
 	if strings.TrimSpace(out) == "" {
+		if finishReason == "length" {
+			return "", fmt.Errorf("AI 输出被 max_tokens 截断（推理型模型会先消耗额度进行思考）；请在「设置 → AI 配置」中将 max_tokens 提高到 16384 或更高")
+		}
 		return "", fmt.Errorf("AI 服务未返回任何内容")
 	}
 	return out, nil

@@ -81,6 +81,9 @@ func runServer() error {
 	if err := st.EnsureDefaults(config.DefaultSettings(cfg.GithubRepo)); err != nil {
 		return fmt.Errorf("初始化默认设置失败: %w", err)
 	}
+	if err := upgradeLegacyMaxTokens(st); err != nil {
+		logger.Warn("升级 ai.max_tokens 默认值失败", "error", err)
+	}
 	if err := bootstrapAdmin(cfg, st, logger); err != nil {
 		return err
 	}
@@ -199,4 +202,19 @@ func cleanupVisitsLoop(ctx context.Context, st *store.Store, logger *slog.Logger
 			run()
 		}
 	}
+}
+
+// upgradeLegacyMaxTokens raises the old 4096 default once for databases created
+// before reasoning-model support, without overriding custom values on later runs.
+func upgradeLegacyMaxTokens(st *store.Store) error {
+	const marker = "migration.max_tokens_16384"
+	if st.StringSetting(marker, "") == "1" {
+		return nil
+	}
+	if st.StringSetting("ai.max_tokens", "16384") == "4096" {
+		if err := st.SetSetting("ai.max_tokens", "16384"); err != nil {
+			return err
+		}
+	}
+	return st.SetSetting(marker, "1")
 }

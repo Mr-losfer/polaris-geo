@@ -136,7 +136,7 @@ func (s *Server) handleGetAISettings(w http.ResponseWriter, r *http.Request) {
 		HasKey:       plainKey != "",
 		Model:        s.st.StringSetting("ai.model", "gpt-4o-mini"),
 		Temperature:  s.st.FloatSetting("ai.temperature", 0.7),
-		MaxTokens:    s.st.IntSetting("ai.max_tokens", 4096),
+		MaxTokens:    s.st.IntSetting("ai.max_tokens", 16384),
 		SystemPrompt: s.st.StringSetting("ai.system_prompt", ""),
 		Enabled:      s.st.BoolSetting("ai.enabled", true),
 	})

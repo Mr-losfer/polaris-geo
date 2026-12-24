@@ -69,7 +69,7 @@ func DefaultSettings(githubRepo string) map[string]string {
 		"ai.api_key":       "",
 		"ai.model":         "gpt-4o-mini",
 		"ai.temperature":   "0.7",
-		"ai.max_tokens":    "4096",
+		"ai.max_tokens":    "16384",
 		"ai.system_prompt": "",
 		"ai.enabled":       "true",
 

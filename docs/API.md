@@ -122,7 +122,7 @@ PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="P
   "has_key": true,
   "model": "gpt-4o-mini",
   "temperature": 0.7,
-  "max_tokens": 4096,
+  "max_tokens": 16384,
   "system_prompt": "",
   "enabled": true
 }
@@ -132,7 +132,7 @@ PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="P
 
 请求体字段：`{base_url, api_key, model, temperature, max_tokens, system_prompt, enabled}`。
 - `api_key` 为空字符串或掩码值（如 `sk-…abcd`）时不覆盖原值；传入新值则加密入库。
-- 默认：`base_url="https://api.openai.com/v1"`、`temperature=0.7`、`max_tokens=4096`。
+- 默认：`base_url="https://api.openai.com/v1"`、`temperature=0.7`、`max_tokens=16384`。
 - `base_url` 可填 `https://api.xxx.com`、`https://api.xxx.com/v1` 或 `https://api.xxx.com/v1/chat/completions`，后端统一规整为 `.../v1` 后调用 `/chat/completions`。
 
 ### 更新配置 GET /settings/update

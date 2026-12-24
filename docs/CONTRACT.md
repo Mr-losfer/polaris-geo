@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS keywords (
 | GET | `/ai/models` | `{models:["gpt-4o-mini",...]}` 拉取上游 `/models` |
 
 **密钥存储**：`ai.api_key`、`update.token` 以 AES-256-GCM 加密后存入 settings，密钥由 `POLARIS_SECRET` SHA-256 派生。明文密钥绝不出现在任何 GET 响应、日志、数据库其他字段。
-**默认值**：`site_name="Polaris GEO"`，`site_url=""`，`default_language="zh-CN"`，`brand_aliases=""`，`default_tone="专业、克制、可验证"`，`tracking_enabled=true`，`ai.temperature=0.7`，`ai.max_tokens=4096`，`ai.base_url="https://api.openai.com/v1"`，`update.repo="Mr-losfer/polaris-geo"`，`update.channel="stable"`。
+**默认值**：`site_name="Polaris GEO"`，`site_url=""`，`default_language="zh-CN"`，`brand_aliases=""`，`default_tone="专业、克制、可验证"`，`tracking_enabled=true`，`ai.temperature=0.7`，`ai.max_tokens=16384`，`ai.base_url="https://api.openai.com/v1"`，`update.repo="Mr-losfer/polaris-geo"`，`update.channel="stable"`。
 
 ### 5.3 关键词
 

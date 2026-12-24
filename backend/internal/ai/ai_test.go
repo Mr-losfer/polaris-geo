@@ -138,3 +138,29 @@ func TestRenderSystemPrompt(t *testing.T) {
 		t.Errorf("default prompt not rendered: %q", def)
 	}
 }
+
+func TestReasoningTruncationDiagnostics(t *testing.T) {
+	// Reasoning models emit reasoning_content and may exhaust max_tokens before content.
+	nonStream := `{"choices":[{"finish_reason":"length","message":{"reasoning_content":"thinking...","content":""}}]}`
+	if _, err := parseNonStream(strings.NewReader(nonStream), nil); err == nil || !strings.Contains(err.Error(), "max_tokens") {
+		t.Fatalf("expected max_tokens diagnostic for non-stream, got %v", err)
+	}
+	stream := ": heartbeat\n\n" +
+		`data: {"choices":[{"delta":{"reasoning_content":"thinking"},"finish_reason":null}]}` + "\n\n" +
+		`data: {"choices":[{"delta":{},"finish_reason":"length"}]}` + "\n\n" +
+		"data: [DONE]\n\n"
+	if _, err := (&Client{}).parseStream(strings.NewReader(stream), nil); err == nil || !strings.Contains(err.Error(), "max_tokens") {
+		t.Fatalf("expected max_tokens diagnostic for stream, got %v", err)
+	}
+	// Heartbeat + reasoning deltas followed by real content must yield only content.
+	okStream := ": heartbeat\n\n" +
+		`data: {"choices":[{"delta":{"reasoning_content":"internal"},"finish_reason":null}]}` + "\n\n" +
+		`data: {"choices":[{"delta":{"content":"hello"},"finish_reason":null}]}` + "\n\n" +
+		`data: {"choices":[{"delta":{},"finish_reason":"stop"}]}` + "\n\n" +
+		"data: [DONE]\n\n"
+	var got string
+	out, err := (&Client{}).parseStream(strings.NewReader(okStream), func(d string) { got += d })
+	if err != nil || out != "hello" || got != "hello" {
+		t.Fatalf("expected only content hello, got out=%q cb=%q err=%v", out, got, err)
+	}
+}

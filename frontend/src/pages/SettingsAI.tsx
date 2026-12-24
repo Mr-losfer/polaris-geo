@@ -27,7 +27,7 @@ const EMPTY_FORM: AIForm = {
   base_url: '',
   model: '',
   temperature: '0.7',
-  max_tokens: '4096',
+  max_tokens: '16384',
   system_prompt: '',
 };
 
@@ -70,7 +70,7 @@ export function SettingsAI() {
         base_url: cfg.base_url || '',
         model: cfg.model || '',
         temperature: String(cfg.temperature ?? 0.7),
-        max_tokens: String(cfg.max_tokens ?? 4096),
+        max_tokens: String(cfg.max_tokens ?? 16384),
         system_prompt: cfg.system_prompt || '',
       });
       setApiKey('');
@@ -130,7 +130,7 @@ export function SettingsAI() {
           base_url: fresh.base_url || '',
           model: fresh.model || '',
           temperature: String(fresh.temperature ?? 0.7),
-          max_tokens: String(fresh.max_tokens ?? 4096),
+          max_tokens: String(fresh.max_tokens ?? 16384),
           system_prompt: fresh.system_prompt || '',
         });
         setSelectedModel('');
@@ -356,7 +356,7 @@ export function SettingsAI() {
                     />
                   </div>
                 </Field>
-                <Field label="Max Tokens" htmlFor="ai-max-tokens" error={errors.max_tokens} hint="单次生成的最大输出 token 数，建议 4096。">
+                <Field label="Max Tokens" htmlFor="ai-max-tokens" error={errors.max_tokens} hint="单次生成的最大输出 token 数，默认 16384；推理型模型建议 16384 或更高，避免思考过程耗尽额度。">
                   <Input
                     id="ai-max-tokens"
                     type="number"

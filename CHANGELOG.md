@@ -4,6 +4,16 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.1] - 2026-12-24
+
+### Fixed
+
+- **推理型模型兼容**：修复部分 OpenAI 兼容服务（如 Hy4.1-flash 等先输出 `reasoning_content` 再输出 `content` 的推理模型）在默认 `max_tokens=4096` 下思考过程耗尽额度、导致「AI 服务返回内容为空」的问题。
+  - 默认 `ai.max_tokens` 提升至 `16384`，老数据库启动时一次性自动迁移（不覆盖用户自定义值）。
+  - 流式解析正确跳过 `: heartbeat` 注释与 `reasoning_content` 增量，仅向前端预览与落库输出正式内容。
+  - 检测 `finish_reason=length` 且正文为空时，返回明确提示引导调高 `max_tokens`。
+  - 补充单元测试覆盖心跳、推理增量与截断诊断；同步更新前端提示与文档。
+
 ## [0.1.0] - 2026-12-24
 
 首个版本。单二进制交付（Go 后端内嵌 React 前端），SQLite 存储，支持 Docker Compose 与二进制两种部署方式。

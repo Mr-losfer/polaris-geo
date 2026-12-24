@@ -167,6 +167,7 @@ cd backend && go vet ./... && go test ./...
 - Base URL 容错：填 `https://api.xxx.com`、`.../v1` 或 `.../v1/chat/completions` 均可，后端会统一规整。
 - 容器内访问宿主机上的 Ollama 请使用 `host.docker.internal`（Linux 需在 compose 中加 `extra_hosts: ["host.docker.internal:host-gateway"]`）或宿主机局域网 IP。
 - 填入后点击「测试连接」可验证连通性并拉取可用模型列表。
+- **推理型模型**（返回 `reasoning_content` 先思考再输出，如 Hy4.1-flash、DeepSeek 推理版等）：默认 `max_tokens=16384`，如长文仍被截断，可继续调高；系统会自动跳过心跳与思考内容，只展示与落库正式输出，并在额度不足时给出明确提示。
 
 ## 版本更新
 
