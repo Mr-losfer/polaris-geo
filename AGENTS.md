@@ -221,7 +221,7 @@ cd frontend && npm run build
    - `docker`：构建并推送多架构镜像 `ghcr.io/mr-losfer/polaris-geo:v0.2.0` 与 `:latest`（`:latest` 仅由 tag 发布更新，main 推送的 `docker.yml` 只出 `:edge` 与 `:sha-<short>`）。
 6. **验证**：
    - GitHub Releases 页面：Release 说明、3 个资产齐全、`checksums.txt` 内容正确；
-   - 镜像：`docker pull ghcr.io/mr-losfer/polaris-geo:v0.2.0`，`docker run --rm ghcr.io/mr-losfer/polaris-geo:v0.2.0 polaris version` 显示正确版本/commit/构建时间；
+   - 镜像：`docker pull ghcr.io/mr-losfer/polaris-geo:v0.2.0`，`docker run --rm ghcr.io/mr-losfer/polaris-geo:v0.2.0 version` 显示正确版本/commit/构建时间；
    - 下载二进制 tarball 解压执行 `./polaris version` 核对版本与 commit；
    - 部署环境升级后，在后台「设置 → 版本与更新」验证检测与一键更新（Docker 模式需已挂载 socket；二进制模式需目录可写），并查看更新历史。
 7. 若发布资产或镜像有误：不要复用已推送的 tag（避免版本歧义）；修复后在下一个 PATCH 版本发布，并在 CHANGELOG 说明。

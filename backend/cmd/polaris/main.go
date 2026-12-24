@@ -29,6 +29,10 @@ var (
 
 func main() {
 	args := os.Args[1:]
+	// Tolerate `docker run <image> polaris version`: strip a redundant binary name.
+	if len(args) > 0 && (args[0] == "polaris" || args[0] == "/app/polaris") {
+		args = args[1:]
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "self-update":
