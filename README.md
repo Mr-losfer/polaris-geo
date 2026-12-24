@@ -37,16 +37,13 @@ Polaris GEO 帮你在一个自托管的控制台里完成：**用 AI 批量生�
 
 ## 界面预览
 
-<!-- 截图占位：建议放置 1440×900 的亮色主题截图，仓库截图为 docs/screenshots/ 目录（未随仓库提交） -->
-<!-- ![统计面板](docs/screenshots/dashboard.png) -->
+![登录页](docs/screenshots/login.png)
 
-<!-- 截图占位：文章管理 / 生成抽屉 -->
-<!-- ![文章管理](docs/screenshots/articles.png) -->
+![统计面板](docs/screenshots/dashboard.png)
 
-<!-- 截图占位：流量分析或公开文章页 -->
-<!-- ![流量分析](docs/screenshots/analytics.png) -->
+![文章管理](docs/screenshots/articles.png)
 
-> 截图待补充：运行 `docker compose up -d` 后访问本地面板自行截取，或参考部署后的实际界面。
+> 以上为首次部署后的实际界面（黑 / 蓝 / 白三色、亮色主题，支持深色模式与移动端自适应）。
 
 ## 快速开始（Docker Compose）
 

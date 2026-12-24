@@ -8,7 +8,7 @@ data/
 .env
 .env.*
 !.env.example
-screenshots/
+/screenshots/
 *.log
 .DS_Store
 backend/polaris
