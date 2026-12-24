@@ -233,7 +233,7 @@ cd frontend && npm run build
 - [ ] AI API Key、GitHub Token 加密存储（AES-256-GCM），GET 只返回掩码；日志与错误中不出现明文密钥、明文 IP、密码哈希。
 - [ ] 修改 `POLARIS_SECRET` 的影响已知悉（登录失效 + 已有密文需重填）。
 - [ ] 公开页/模板全部使用 `html/template` 自动转义；Markdown 渲染未启用 `html.WithUnsafe()`；禁止把用户输入拼进原始 HTML。
-- [ ] 前端不使用 `dangerouslySetInnerHTML` 渲染未净化内容；Markdown 预览走安全渲染或纯文本/Markdown 组件。
+- [ ] 前端仅在文章预览中使用 `dangerouslySetInnerHTML` 渲染后端 goldmark（禁用 unsafe HTML）产出的 `content_html`；其余用户输入一律按纯文本渲染。
 - [ ] 请求参数校验完整（分页上限、ID 正整数、URL 协议、枚举值）；SQL 全部参数化查询（不拼接 SQL）。
 - [ ] 重定向目标 `target_url` 仅允许 http/https，防开放重定向与 `javascript:` 注入。
 - [ ] CORS：默认同源；`POLARIS_CORS_ORIGINS` 显式白名单，不用 `*`；不使用 Cookie 认证（Bearer 头）降低 CSRF 面。
