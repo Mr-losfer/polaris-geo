@@ -1,0 +1,273 @@
+/* 反馈与状态：空状态、骨架屏、加载、提示条、Tabs */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 46px 20px;
+}
+
+.empty--compact {
+  padding: 22px 12px;
+  gap: 4px;
+}
+
+.empty-art {
+  width: 60px;
+  height: 60px;
+  color: var(--muted);
+  opacity: 0.62;
+  margin-bottom: 10px;
+}
+
+.empty-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.empty--compact .empty-title {
+  font-size: 13px;
+}
+
+.empty-desc {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 380px;
+  line-height: 1.65;
+}
+
+.empty--compact .empty-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  max-width: 320px;
+}
+
+.empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.empty--compact .empty-actions {
+  margin-top: 10px;
+}
+
+/* Skeleton / Spinner / Progress */
+
+.skeleton {
+  display: block;
+  background: var(--bg-subtle);
+  border-radius: 6px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.75s linear infinite;
+  flex: none;
+}
+
+.spinner--lg {
+  width: 26px;
+  height: 26px;
+  border-width: 2.5px;
+}
+
+.top-loading {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 110;
+  overflow: hidden;
+  background: var(--brand-soft);
+  pointer-events: none;
+}
+
+.top-loading-bar {
+  width: 30%;
+  height: 100%;
+  background: var(--brand);
+  animation: topBarSlide 1.1s ease-in-out infinite;
+}
+
+.progress {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 320ms ease;
+}
+
+.progress--indeterminate .progress-bar {
+  width: 34%;
+  animation: topBarSlide 1.2s ease-in-out infinite;
+}
+
+/* Alert / Notice */
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.alert-icon {
+  flex: none;
+  margin-top: 2px;
+  display: inline-flex;
+}
+
+.alert--info {
+  border-left-color: var(--brand);
+}
+
+.alert--info .alert-icon {
+  color: var(--brand);
+}
+
+.alert--ok {
+  border-left-color: var(--ok);
+}
+
+.alert--ok .alert-icon {
+  color: var(--ok);
+}
+
+.alert--warn {
+  border-left-color: var(--warn);
+}
+
+.alert--warn .alert-icon {
+  color: var(--warn);
+}
+
+.alert--danger {
+  border-left-color: var(--danger);
+}
+
+.alert--danger .alert-icon {
+  color: var(--danger);
+}
+
+.alert-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.alert-title + .alert-body {
+  margin-top: 2px;
+}
+
+.alert-body {
+  word-break: break-word;
+}
+
+.alert-actions {
+  flex: none;
+  align-self: center;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.65;
+}
+
+.notice > .icon {
+  color: var(--brand);
+  margin-top: 2px;
+}
+
+.notice-body strong {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+/* Tabs */
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 20px;
+}
+
+.tab {
+  position: relative;
+  height: 42px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab.is-active {
+  color: var(--ink);
+}
+
+.tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--brand);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 4px;
+}

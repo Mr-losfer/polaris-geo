@@ -1,0 +1,69 @@
+/* ============================================================
+   Polaris GEO · 设计令牌
+   仅使用黑 / 蓝 / 白三色系；ok / warn / danger 仅用于状态与提示
+   ============================================================ */
+
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #0a0d12;
+  --ink-2: #2b3340;
+  --muted: #5b6472;
+  --line: #e6e9ef;
+  --brand: #1d5bff;
+  --brand-ink: #0b3fcc;
+  --brand-soft: #eaf0ff;
+  --nav-bg: #0a0d12;
+  --nav-fg: #f5f7fa;
+  --nav-muted: #8b95a7;
+  --nav-line: #1e2530;
+  --ok: #0a7f4f;
+  --warn: #9a6700;
+  --danger: #b42318;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+
+  /* 同色系派生令牌（仅用于层次与浮层） */
+  --brand-hover: #1749d6;
+  --line-strong: #cfd5df;
+  --overlay: rgba(10, 13, 18, 0.46);
+  --nav-hover: rgba(255, 255, 255, 0.06);
+  --nav-active: rgba(255, 255, 255, 0.09);
+  --shadow-pop: 0 10px 30px rgba(10, 13, 18, 0.14);
+  --focus-ring: 0 0 0 3px var(--brand-soft);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0a0d12;
+  --bg-subtle: #10151d;
+  --surface: #11161f;
+  --ink: #f5f7fa;
+  --ink-2: #cfd6e2;
+  --muted: #8b95a7;
+  --line: #1e2530;
+  --brand: #4d7cff;
+  --brand-ink: #7b9bff;
+  --brand-soft: #141f3d;
+  --nav-bg: #070a0f;
+  --nav-fg: #f5f7fa;
+  --nav-muted: #8b95a7;
+  --nav-line: #171d27;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+
+  --brand-hover: #6a92ff;
+  --line-strong: #2c3645;
+  --overlay: rgba(0, 0, 0, 0.62);
+  --nav-hover: rgba(255, 255, 255, 0.05);
+  --nav-active: rgba(255, 255, 255, 0.08);
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 3px var(--brand-soft);
+
+  color-scheme: dark;
+}
