@@ -1,0 +1,78 @@
+# Polaris GEO — Docker Compose 部署
+#
+# 快速开始：
+#   cp .env.example .env      # 按需修改（至少设置 POLARIS_SECRET）
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# 说明：
+# - 同时声明 image 与 build：本地 `docker compose up -d --build` 可用源码构建并打上
+#   ghcr.io/mr-losfer/polaris-geo:latest 标签；生产环境直接 `docker compose pull && docker compose up -d`
+#   会用 CI 发布的多架构镜像覆盖本地镜像。如果不想意外覆盖线上镜像，可把 image 改为其他本地名。
+# - Compose v2 已弃用顶层 version 字段，故不写。
+
+services:
+  polaris:
+    image: ghcr.io/mr-losfer/polaris-geo:latest
+    build:
+      context: .
+      args:
+        VERSION: "v0.1.0"
+        COMMIT: "${POLARIS_BUILD_COMMIT:-local}"
+        BUILD_TIME: "${POLARIS_BUILD_TIME:-unknown}"
+    container_name: polaris-geo
+    restart: unless-stopped
+    ports:
+      # 左边是宿主机端口（.env 中 POLARIS_PORT 可改），右边固定为容器内 8080
+      - "${POLARIS_PORT:-8080}:8080"
+    environment:
+      POLARIS_ADDR: ":8080"
+      POLARIS_DB_PATH: /app/data/polaris.db
+      # 留空时后端首次启动会自动生成随机密钥并持久化到 settings（auth.secret），
+      # 重启后仍可保持登录态与密钥加密可用；生产环境建议显式设置一个 32+ 字符的固定值。
+      POLARIS_SECRET: "${POLARIS_SECRET:-}"
+      # 可选：首次启动时若无任何用户，自动创建管理员（均留空则不创建，首次访问网页进入初始化页）
+      POLARIS_ADMIN_USER: "${POLARIS_ADMIN_USER:-}"
+      POLARIS_ADMIN_PASSWORD: "${POLARIS_ADMIN_PASSWORD:-}"
+      POLARIS_LOG: "${POLARIS_LOG:-info}"
+      POLARIS_GITHUB_REPO: "${POLARIS_GITHUB_REPO:-Mr-losfer/polaris-geo}"
+      # 可选：跨域来源白名单，逗号分隔（前后端同源部署时留空即可）
+      POLARIS_CORS_ORIGINS: "${POLARIS_CORS_ORIGINS:-}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - polaris-data:/app/data
+      # -------------------------------------------------------------------------
+      # 【可选】开启 Docker 模式「一键更新」才需要下面这一行，默认关闭。
+      #
+      # 安全风险（务必知悉）：
+      #   挂载 docker.sock 等同于把宿主机 Docker 控制权交给容器内进程。容器一旦被攻破，
+      #   攻击者可以创建特权容器并接管宿主机。请仅在信任本应用、且已做好访问控制与备份时开启。
+      #
+      # 权限说明：
+      #   docker.sock 在宿主机属 root:docker、权限 0660。容器内默认以非 root 用户 polaris(10001)
+      #   运行，无法访问该 socket。开启挂载后，需要二选一：
+      #     a) 推荐：保留非 root 用户，把宿主机 docker 组的 GID 通过 group_add 加入容器
+      #        （先在宿主机执行 `stat -c '%g' /var/run/docker.sock` 获取 GID，通常为 999/998/120）；
+      #          group_add:
+      #            - "999"
+      #     b) 或简单粗暴地改用 root 运行：user: "0:0"（不推荐，仅图省事时使用）。
+      #   二者都未配置时，应用内会提示「无权限访问 docker.sock」，一键更新会失败并回退为手动命令。
+      # -------------------------------------------------------------------------
+      # - /var/run/docker.sock:/var/run/docker.sock
+      # group_add:
+      #   - "999"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/v1/system/status >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  polaris-data:
+    name: polaris-geo-data

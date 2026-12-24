@@ -1,0 +1,50 @@
+# Changelog
+
+本项目的所有重要变更都记录在此文件。
+
+格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [0.1.0] - 2026-12-24
+
+首个版本。单二进制交付（Go 后端内嵌 React 前端），SQLite 存储，支持 Docker Compose 与二进制两种部署方式。
+
+### Added
+
+- **认证与系统**
+  - 首次启动初始化管理员、登录、修改密码，JWT（HMAC-SHA256，7 天有效），登录失败按 IP 限流。
+  - 环境变量注入管理员（`POLARIS_ADMIN_USER` / `POLARIS_ADMIN_PASSWORD`）可选自动建号。
+  - 系统状态接口 `/api/v1/system/status`（公开）与运行信息 `/api/v1/system/info`。
+- **AI 内容引擎**
+  - 兼容任意 OpenAI 协议的第三方模型（OpenAI、DeepSeek、Kimi、通义、Ollama 等），支持配置 Base URL / API Key / 模型 / 温度 / 最大 Token / 系统提示词，支持测试连通与拉取模型列表。
+  - 基于关键词生成 GEO 文章：结论前置、问题式小标题、对比表格或步骤清单、FAQ、JSON-LD（Article + FAQPage + BreadcrumbList）。
+  - 同步生成与流式（SSE）生成两种方式；解析失败降级为草稿并保留错误说明，可人工编辑。
+  - 文章 Markdown 编辑、发布 / 下线、自动生成唯一 slug、字数与阅读时长估算。
+- **关键词管理**
+  - 关键词库增删改查、搜索筛选、意图分类、优先级、目标 URL、批量导入、按活跃状态批量生成异步任务与进度轮询。
+- **智能路由 / 重定向**
+  - `/go/:slug`、`/r/:slug` 短链跳转，支持 301/302、UTM 追加、过期时间、启停与点击统计。
+- **追踪与统计**
+  - 公开追踪脚本 `/t.js`：自动记录 pageview，暴露 `window.Polaris.track` 记录点击；`sendBeacon` + `fetch` 兜底。
+  - 公开上报接口 `POST /api/v1/track`（限流）、像素接口 `/api/v1/track/px.gif`，机器人 UA 过滤。
+  - 后端识别来源（AI 搜索 / 自然搜索 / 直接访问 / 社交媒体 / 外部引荐）与 20+ AI 引擎 / 搜索引擎、设备类型。
+  - 统计面板：KPI（PV/UV/点击/AI 占比等）与环比、按天趋势、来源与引擎分布、Top 文章/链接/关键词、访问明细（分页与筛选）、流量分析页。
+- **SEO 公开层（服务端渲染）**
+  - `/blog/:slug` 已发布文章公开页：完整 meta / OG / Twitter / canonical / JSON-LD、FAQ 折叠、相关文章、CTA。
+  - `/sitemap.xml`、`/robots.txt`、`/llms.txt`。
+- **版本检测与一键更新**
+  - 对接 GitHub Releases 检测新版本、展示更新日志与资产列表。
+  - Docker 模式：通过挂载的 `docker.sock` 启动 helper 容器重建自身；二进制模式：下载 Release 压缩包、校验并原子替换后重启。
+  - 更新历史记录与更新任务进度，不支持的运行环境给出明确提示与手动命令。
+- **密钥安全**
+  - AI API Key 与 GitHub Token 使用 AES-256-GCM 加密存储（主密钥由 `POLARIS_SECRET` 派生），GET 接口仅返回掩码。
+- **前端**
+  - React 18 + TypeScript + Vite 5，自研黑 / 蓝 / 白三色设计系统与自绘 SVG 图表，无第三方 UI / 图表库。
+  - 统计面板、文章管理、文章编辑、关键词库、跳转管理、流量分析、AI 配置、站点设置、版本更新、账号安全，共 10 个页面。
+  - 亮 / 暗主题切换（跟随系统 + 手动），响应式适配桌面 / 平板 / 手机。
+- **部署与交付**
+  - 多阶段 Dockerfile（Node 22 → Go 1.21 → Alpine 3.20），非 root 用户运行，内置 HEALTHCHECK。
+  - `docker-compose.yml`（含一键更新所需的 `docker.sock` 注释说明）、`.env.example`。
+  - GitHub Actions：`ci.yml`（main 与 PR 检查）、`release.yml`（tag 触发二进制 + 多架构镜像 + GitHub Release）、`docker.yml`（main 推送 `:edge` 镜像）。
+  - 文档：`README.md`、`AGENTS.md`、`docs/ARCHITECTURE.md`、`docs/API.md`、`docs/DESIGN.md`、`docs/DEPLOY.md`。
+
+[0.1.0]: https://github.com/Mr-losfer/polaris-geo/releases/tag/v0.1.0

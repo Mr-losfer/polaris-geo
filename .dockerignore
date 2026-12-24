@@ -1,0 +1,35 @@
+# 版本控制与本地环境
+.git
+.gitignore
+.github
+.editorconfig
+
+# 依赖与构建产物（镜像内现装现编）
+node_modules
+**/node_modules
+frontend/dist
+backend/bin
+backend/polaris
+backend/internal/webui/dist/*
+
+# 本地数据与密钥（绝不进镜像）
+data
+**/data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# 文档与静态资源（不需要进入构建上下文）
+docs
+deploy
+screenshots
+*.log
+.DS_Store
+
+# 本地脚本与元数据
+scripts
+Makefile
+CHANGELOG.md
