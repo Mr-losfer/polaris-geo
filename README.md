@@ -45,14 +45,47 @@ Polaris GEO 帮你在一个自托管的控制台里完成：**用 AI 批量生�
 
 > 以上为首次部署后的实际界面（黑 / 蓝 / 白三色、亮色主题，支持深色模式与移动端自适应）。
 
-## 快速开始（Docker Compose）
+## 一键部署（Docker）
+
+### 方式 A：Docker Compose（推荐）
 
 前提：已安装 Docker 与 Docker Compose v2。
 
 ```bash
-cp .env.example .env        # 至少修改 POLARIS_SECRET（可用 openssl rand -base64 32 生成）
-docker compose up -d --build
+git clone https://github.com/Mr-losfer/polaris-geo.git && cd polaris-geo
+cp .env.example .env        # 建议修改 POLARIS_SECRET：openssl rand -base64 32
+docker compose pull && docker compose up -d
+# 若要以本地源码构建：docker compose up -d --build
 ```
+
+不克隆源码、仅获取部署文件时：
+
+```bash
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/Mr-losfer/polaris-geo/main/docker-compose.yml
+curl -fsSL -o .env.example https://raw.githubusercontent.com/Mr-losfer/polaris-geo/main/.env.example
+cp .env.example .env && docker compose pull && docker compose up -d
+```
+
+### 方式 B：Docker 单容器（无需 compose / 源码）
+
+```bash
+docker run -d --name polaris-geo --restart unless-stopped \
+  -p 8080:8080 -v polaris-geo-data:/app/data \
+  ghcr.io/mr-losfer/polaris-geo:latest
+```
+
+生产建议显式设置管理员与固定密钥（**重建容器时必须复用同一个 `POLARIS_SECRET`**，否则已加密的密钥与登录态会失效）：
+
+```bash
+docker run -d --name polaris-geo --restart unless-stopped \
+  -p 8080:8080 -v polaris-geo-data:/app/data \
+  -e POLARIS_SECRET="$(openssl rand -base64 32)" \
+  -e POLARIS_ADMIN_USER=admin \
+  -e POLARIS_ADMIN_PASSWORD='改成强密码' \
+  ghcr.io/mr-losfer/polaris-geo:v0.1.0
+```
+
+检查运行状态：`docker ps --filter name=polaris-geo`、`curl -s http://localhost:8080/api/v1/system/status`。
 
 打开 `http://localhost:8080`，按以下步骤完成首次配置：
 
@@ -139,7 +172,9 @@ cd backend && go vet ./... && go test ./...
 
 - **自动更新（Docker 模式）**：需要把 `/var/run/docker.sock` 挂载进容器（默认在 `docker-compose.yml` 中注释掉）。开启后，后台「设置 → 版本与更新」检测到新版本可一键拉取 `ghcr.io/mr-losfer/polaris-geo:<tag>` 并通过 helper 容器重建自身。挂载 socket 会显著扩大攻击面，只建议在可信环境开启；非 root 容器还需额外授权访问 socket（见 [docs/DEPLOY.md](docs/DEPLOY.md)）。
 - **自动更新（二进制模式）**：直接运行二进制且当前文件可写时，自动下载 Release 资产 `polaris_<version>_linux_<arch>.tar.gz` 校验后原子替换并重启。
-- **手动更新**：`docker compose pull && docker compose up -d`，或下载 Release 压缩包替换二进制后重启服务。
+- **手动更新（Compose）**：`docker compose pull && docker compose up -d`（数据卷 `polaris-geo-data` 自动保留）。
+- **手动更新（单容器）**：先 `docker pull ghcr.io/mr-losfer/polaris-geo:latest`，再 `docker rm -f polaris-geo`，用上文相同的 `docker run` 参数重新创建容器（务必复用同一 `POLARIS_SECRET` 与数据卷）。
+- **手动更新（二进制）**：下载 Release 压缩包替换二进制后重启服务。
 - 生产环境建议先备份数据目录，再执行更新。详见 [docs/DEPLOY.md](docs/DEPLOY.md)。
 
 ## 架构简图

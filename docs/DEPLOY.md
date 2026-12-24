@@ -1,18 +1,27 @@
 # 部署与运维（DEPLOY）
 
-本文覆盖 Polaris GEO 的三种部署方式、反向代理与 HTTPS、数据备份恢复、升级回滚、一键更新权限配置、监控日志与常见问题。
+本文覆盖 Polaris GEO 的四种部署方式（Docker Compose、Docker 单容器、纯二进制、源码构建）、反向代理与 HTTPS、数据备份恢复、升级回滚、一键更新权限配置、监控日志与常见问题。
 
 ## 1. 部署方式
 
 | 方式 | 适用场景 | 一键更新 |
 |---|---|---|
 | Docker Compose（推荐） | 绝大多数自托管场景，多架构镜像开箱即用 | 可选（需挂载 docker.sock） |
+| Docker 单容器 | 只需一条 `docker run`、无 compose 文件的轻量部署 | 可选（需挂载 docker.sock） |
 | 纯二进制 + systemd | 不便使用 Docker 的服务器、自行管理进程 | 支持（二进制可写时） |
 | 从源码构建 | 二次开发或内网无法拉取镜像 | 支持（二进制可写时） |
 
-### 1.1 Docker Compose（推荐）
+### 1.1 Docker Compose 一键部署（推荐）
 
 前提：Docker 24+ 与 Docker Compose v2。
+
+**最短一键命令**（已克隆仓库或已备好 `docker-compose.yml` / `.env` 时）：
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+首次部署完整步骤：
 
 ```bash
 # 1) 获取部署文件（二选一）
@@ -40,7 +49,45 @@ curl -s http://localhost:8080/api/v1/system/status
 - 修改 `.env` 中的 `POLARIS_PORT` 可改宿主机端口；若前面有反向代理，建议端口只绑定内网，如 `127.0.0.1:8080:8080`。
 - 中国境内服务器若拉取 `ghcr.io` 困难，可使用镜像加速或改为本地 `docker compose up -d --build`（构建时可通过 `--build-arg GOPROXY=https://goproxy.cn,direct` 加速 Go 模块下载）。
 
-### 1.2 纯二进制 + systemd
+### 1.2 Docker 单容器一键部署
+
+不需要 `docker-compose.yml` 或源码，单条命令即可启动；数据持久化在命名卷 `polaris-geo-data`，容器异常退出自动重启。
+
+**最简一键命令**（未设置 `POLARIS_SECRET` 时后端首次启动自动生成随机密钥并持久化到数据库，重启后仍有效）：
+
+```bash
+docker run -d --name polaris-geo --restart unless-stopped \
+  -p 8080:8080 -v polaris-geo-data:/app/data \
+  ghcr.io/mr-losfer/polaris-geo:latest
+```
+
+**生产推荐**（显式指定管理员与固定密钥；**重建容器时必须复用同一个 `POLARIS_SECRET`**，否则已加密的 AI API Key / GitHub Token 与登录态将失效）：
+
+```bash
+docker run -d --name polaris-geo --restart unless-stopped \
+  -p 8080:8080 -v polaris-geo-data:/app/data \
+  -e POLARIS_SECRET="$(openssl rand -base64 32)" \
+  -e POLARIS_ADMIN_USER=admin \
+  -e POLARIS_ADMIN_PASSWORD='改成强密码' \
+  -e TZ=Asia/Shanghai \
+  ghcr.io/mr-losfer/polaris-geo:v0.1.0
+```
+
+常用运维命令：
+
+```bash
+docker ps --filter name=polaris-geo
+docker logs -f --tail 100 polaris-geo
+docker inspect --format '{{.State.Health.Status}}' polaris-geo
+curl -s http://localhost:8080/api/v1/system/status
+docker stop polaris-geo && docker start polaris-geo
+```
+
+- 更换宿主机端口：把 `-p 8080:8080` 改为 `-p 9000:8080`；配合反向代理时可绑定内网，如 `-p 127.0.0.1:8080:8080`。
+- 升级镜像：见第 4.2 节；升级时先 `docker rm -f polaris-geo`，再用**完全相同的卷与环境变量**重新 `docker run`。
+- 若需开启后台一键更新，追加 `-v /var/run/docker.sock:/var/run/docker.sock --group-add "$(stat -c '%g' /var/run/docker.sock)"`，风险与说明见第 5 节。
+
+### 1.3 纯二进制 + systemd
 
 1. 从 GitHub Releases 下载对应架构的压缩包并校验：
 
@@ -112,7 +159,7 @@ sudo systemctl status polaris-geo
 curl -s http://127.0.0.1:8080/api/v1/system/status
 ```
 
-### 1.3 从源码构建
+### 1.4 从源码构建
 
 前提：Go 1.21+、Node 22+。
 
@@ -281,6 +328,22 @@ docker logs --tail 100 polaris-geo
 
 如需固定到某一版本，可在 `docker-compose.yml` 中把 image 改为 `ghcr.io/mr-losfer/polaris-geo:v0.2.0` 后 `docker compose up -d`。
 
+Docker 单容器（务必沿用首次创建时的 `-p`、`-v`、`-e POLARIS_SECRET` 等全部参数）：
+
+```bash
+docker pull ghcr.io/mr-losfer/polaris-geo:latest
+docker rm -f polaris-geo
+docker run -d --name polaris-geo --restart unless-stopped \
+  -p 8080:8080 -v polaris-geo-data:/app/data \
+  -e POLARIS_SECRET='<沿用原来的密钥>' \
+  -e POLARIS_ADMIN_USER=admin \
+  -e POLARIS_ADMIN_PASSWORD='<沿用原来的密码>' \
+  ghcr.io/mr-losfer/polaris-geo:latest
+curl -s http://localhost:8080/api/v1/system/status
+```
+
+> 提示：若首次创建时未显式设置 `POLARIS_SECRET`，密钥由后端自动生成并保存在数据卷数据库中，重建容器时**不要**再新增该变量，直接沿用原卷即可。
+
 二进制：
 
 ```bash
@@ -293,7 +356,8 @@ sudo systemctl restart polaris-geo
 
 ### 4.3 回滚
 
-- **Docker**：把 compose 中的镜像 tag 改回旧版本（如 `:v0.1.0`），`docker compose up -d`；或直接 `docker compose down` 后用旧镜像重建。
+- **Docker Compose**：把 compose 中的镜像 tag 改回旧版本（如 `:v0.1.0`），`docker compose up -d`；或直接 `docker compose down` 后用旧镜像重建。
+- **Docker 单容器**：按第 4.2 节流程把 `docker run` 的镜像标签改为旧版本（如 `:v0.1.0`），保持相同容器名、数据卷与密钥重建。
 - **二进制**：将升级前备份的旧二进制覆盖回 `/opt/polaris-geo/polaris` 并 `sudo systemctl restart polaris-geo`。
 - **数据**：数据库迁移遵循「只增不改」，新版本通常兼容旧库；如遇数据结构问题，停服后按第 3.3 节恢复升级前的数据备份（会丢失升级后新产生的数据）。
 
@@ -316,6 +380,10 @@ sudo systemctl restart polaris-geo
      ```
    - 或（不推荐）改用 root 运行容器：`user: "0:0"`。
 3. 若未做上述任一配置，应用会判定无法访问 socket，一键更新失败并提示权限原因；此时用 `docker logs polaris-geo` 可看到相关错误。
+4. 单容器部署时，在 `docker run` 中追加以下参数（同样需知悉安全风险）：
+   ```bash
+   -v /var/run/docker.sock:/var/run/docker.sock --group-add "$(stat -c '%g' /var/run/docker.sock)"
+   ```
 
 安全风险与缓解：
 
