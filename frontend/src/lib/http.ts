@@ -153,7 +153,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
  */
 export async function streamGenerate(
   body: GenerateRequest,
-  opts: { signal?: AbortSignal; onDelta?: (text: string) => void } = {},
+  opts: { signal?: AbortSignal; onDelta?: (text: string) => void; onFallback?: (reason: string) => void } = {},
 ): Promise<Article> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -161,6 +161,22 @@ export async function streamGenerate(
   };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+
+  const fallbackGenerate = async (): Promise<Article> => {
+    opts.onFallback?.('流式连接中断，已自动切换为普通模式生成');
+    const payload = await request<unknown>('/articles/generate', {
+      method: 'POST',
+      body,
+      timeout: 180000,
+      signal: opts.signal,
+    });
+    const fallbackArticle =
+      payload && typeof payload === 'object' && 'article' in payload
+        ? (payload as { article: Article }).article
+        : (payload as Article);
+    if (!fallbackArticle || !fallbackArticle.id) throw new ApiError('生成结果无效', 0, 'bad_response');
+    return fallbackArticle;
+  };
 
   let res: Response;
   try {
@@ -172,6 +188,13 @@ export async function streamGenerate(
     });
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') throw err;
+    if (!opts.signal?.aborted) {
+      try {
+        return await fallbackGenerate();
+      } catch {
+        /* 回退也失败时保留原始流连接错误 */
+      }
+    }
     throw new ApiError('网络连接失败，请检查网络后重试', 0, 'network');
   }
 
@@ -188,6 +211,7 @@ export async function streamGenerate(
   const dataLines: string[] = [];
   let article: Article | null = null;
   let streamError: string | null = null;
+  let received = 0;
 
   const handlePayload = (payload: string) => {
     if (!payload || payload === '[DONE]') {
@@ -200,6 +224,7 @@ export async function streamGenerate(
       return;
     }
     if (evt.type === 'delta' && typeof evt.text === 'string' && evt.text) {
+      received += evt.text.length;
       opts.onDelta?.(evt.text);
     } else if (evt.type === 'done' && evt.article) {
       article = evt.article;
@@ -247,6 +272,15 @@ export async function streamGenerate(
       /* ignore */
     }
     if (err instanceof Error && err.name === 'AbortError') throw err;
+    // Some browser preview tunnels / proxies terminate SSE streams early.
+    // If no delta arrived, transparently retry via the non-streaming endpoint.
+    if (received === 0 && !opts.signal?.aborted) {
+      try {
+        return await fallbackGenerate();
+      } catch (fallbackErr) {
+        if (fallbackErr instanceof ApiError) throw fallbackErr;
+      }
+    }
     throw new ApiError('生成连接中断：上游 AI 服务或反向代理断开连接，请重试；持续出现请检查 AI 的 max_tokens 与代理超时设置', 0, 'network');
   }
 

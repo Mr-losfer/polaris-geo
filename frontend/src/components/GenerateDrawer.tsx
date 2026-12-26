@@ -134,7 +134,7 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
           length,
           auto_publish: autoPublish,
         },
-        { signal: controller.signal, onDelta: (text) => setStreamText((prev) => prev + text) },
+        { signal: controller.signal, onDelta: (text) => setStreamText((prev) => prev + text), onFallback: (reason) => toast.info(reason) },
       );
       abortRef.current = null;
       toast.success(article.status === 'published' ? '文章已生成并发布' : '文章已生成');

@@ -4,6 +4,13 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.3] - 2026-12-26
+
+### Fixed
+
+- **AI 流式生成容错**：当 SSE 流在建立阶段或读取阶段被浏览器预览通道 / 反向代理提前断开且尚未收到任何增量时，自动回退到非流式接口 `/api/v1/articles/generate` 完成生成，并提示用户已切换模式；避免「生成连接中断」导致整次生成失败。
+- 流式保活心跳（`: connected` / 每 15 秒 `: keepalive`）与前端错误提示文案完善。
+
 ## [0.1.2] - 2026-12-26
 
 ### Added
