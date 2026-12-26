@@ -199,18 +199,26 @@ func toLinkDTO(l *store.Link) linkDTO {
 }
 
 type jobDTO struct {
-	ID         int64   `json:"id"`
-	Type       string  `json:"type"`
-	Status     string  `json:"status"`
-	Progress   int     `json:"progress"`
-	Message    string  `json:"message"`
-	CreatedAt  string  `json:"created_at"`
-	FinishedAt *string `json:"finished_at"`
+	ID         int64          `json:"id"`
+	Type       string         `json:"type"`
+	Status     string         `json:"status"`
+	Progress   int            `json:"progress"`
+	Message    string         `json:"message"`
+	Result     map[string]any `json:"result,omitempty"`
+	CreatedAt  string         `json:"created_at"`
+	FinishedAt *string        `json:"finished_at"`
 }
 
 func toJobDTO(j *store.Job) jobDTO {
-	return jobDTO{
+	dto := jobDTO{
 		ID: j.ID, Type: j.Type, Status: j.Status, Progress: j.Progress, Message: j.Message,
 		CreatedAt: timeStr(j.CreatedAt), FinishedAt: nullTimeStr(j.FinishedAt),
 	}
+	if j.PayloadJSON != "" && j.PayloadJSON != "{}" {
+		var result map[string]any
+		if json.Unmarshal([]byte(j.PayloadJSON), &result) == nil && len(result) > 0 {
+			dto.Result = result
+		}
+	}
+	return dto
 }

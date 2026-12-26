@@ -199,11 +199,24 @@ export async function streamGenerate(
   }
 
   if (!res.ok) {
+    if (res.status >= 500 && !opts.signal?.aborted) {
+      try {
+        return await fallbackGenerate();
+      } catch {
+        /* 回退也失败时保留原始错误 */
+      }
+    }
     const err = await parseError(res);
     if (res.status === 401) notifyUnauthorized();
     throw err;
   }
-  if (!res.body) throw new ApiError('当前浏览器不支持流式响应', 0, 'no_stream');
+  if (!res.body) {
+    try {
+      return await fallbackGenerate();
+    } catch {
+      throw new ApiError('当前浏览器不支持流式响应', 0, 'no_stream');
+    }
+  }
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');

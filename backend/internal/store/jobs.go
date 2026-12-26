@@ -45,6 +45,15 @@ func (s *Store) UpdateJob(id int64, status string, progress int, message string)
 	return err
 }
 
+// SetJobPayload 写入任务结果载荷（JSON 字符串）。
+func (s *Store) SetJobPayload(id int64, payloadJSON string) error {
+	if payloadJSON == "" {
+		payloadJSON = "{}"
+	}
+	_, err := s.db.Exec(`UPDATE jobs SET payload_json = ? WHERE id = ?`, payloadJSON, id)
+	return err
+}
+
 // FinishJob 结束任务（done/failed）。
 func (s *Store) FinishJob(id int64, status, message string) error {
 	if status == "done" {

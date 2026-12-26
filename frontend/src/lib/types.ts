@@ -84,6 +84,14 @@ export interface Job {
   status: string;
   progress: number;
   message: string;
+  result?: {
+    article_id?: number;
+    article_title?: string;
+    article_slug?: string;
+    article_status?: string;
+    word_count?: number;
+    [key: string]: unknown;
+  };
   created_at: string;
   finished_at: string | null;
 }

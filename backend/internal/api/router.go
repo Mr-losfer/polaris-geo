@@ -66,6 +66,7 @@ func (s *Server) buildRouter() http.Handler {
 
 			pr.Get("/articles", s.handleListArticles)
 			pr.Post("/articles/generate", s.handleGenerateArticle)
+			pr.Post("/articles/generate/async", s.handleGenerateArticleAsync)
 			pr.Post("/articles/generate/stream", s.handleGenerateArticleStream)
 			pr.Get("/articles/{id}", s.handleGetArticle)
 			pr.Put("/articles/{id}", s.handleUpdateArticle)

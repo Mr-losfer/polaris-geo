@@ -627,6 +627,27 @@ curl -sI "$BASE/go/<slug>"     # 期望 302 Location: https://example.com/landin
 curl -s "$BASE/api/v1/system/updates/check" -H "$AUTH" | python3 -m json.tool
 ```
 
+## 11.1 异步 AI 生成（v0.1.4，推荐）
+
+推理型模型单次生成常需 60–120 秒，长连接易被代理或浏览器预览通道切断。推荐改用异步任务模式：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/articles/generate/async` | 请求体同 `/articles/generate`，立即返回 `202` 与 `{job_id, status, message}`；生成在后端独立执行，与 HTTP 连接生命周期无关 |
+| GET | `/jobs/:id` | 轮询任务状态；`status=done` 时 `result.article_id` 可用于跳转文章详情，`status=failed` 时 `message` 为具体失败原因 |
+
+```bash
+# 提交异步生成任务
+curl -s -X POST http://localhost:8080/api/v1/articles/generate/async \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"keyword":"企业如何做 GEO 优化","length":"short"}'
+# => {"job_id":12,"status":"pending","message":"已提交生成任务，请轮询任务状态"}
+
+# 轮询结果
+curl -s http://localhost:8080/api/v1/jobs/12 -H "Authorization: Bearer $TOKEN"
+# => {"id":12,"status":"done","progress":100,"result":{"article_id":5,...}}
+```
+
 ## 12. 收录提交（v0.1.2）
 
 > 完整契约见 [SUBMISSIONS_CONTRACT.md](SUBMISSIONS_CONTRACT.md)。所有接口需 Bearer 认证，除公开 `GET /<indexnow_key>.txt`。

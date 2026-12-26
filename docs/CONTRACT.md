@@ -2,6 +2,8 @@
 
 > 本文件是后端、前端、部署三条线的唯一接口基准。任何实现与本文件冲突的地方，以本文件为准；确需变更，先改本文件再做实现。
 >
+> **异步生成补充（v0.1.4）**：`POST /api/v1/articles/generate/async` 与 `POST /api/v1/articles/generate` 请求体一致，返回 `202 {"job_id","status","message"}`；`GET /api/v1/jobs/:id` 的 DTO 增加可选 `result` 字段（`article_id`、`article_title`、`article_slug`、`article_status`、`word_count`）。后台「AI 生成」默认使用此模式，避免长连接超时。
+>
 > **增量契约**：收录提交（各搜索引擎对接、自动提交、提交统计）见 [docs/SUBMISSIONS_CONTRACT.md](SUBMISSIONS_CONTRACT.md)，与本文档共同构成完整接口基准。
 
 ## 1. 产品定位

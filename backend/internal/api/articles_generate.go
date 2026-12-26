@@ -227,6 +227,67 @@ func (s *Server) handleGenerateArticle(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"article": toArticleDTO(saved)})
 }
 
+// handleGenerateArticleAsync creates a detached generation job and returns immediately.
+// This avoids relying on long-lived HTTP/SSE connections, which can be cut off by
+// browser preview tunnels or reverse proxies during slow reasoning-model generation.
+func (s *Server) handleGenerateArticleAsync(w http.ResponseWriter, r *http.Request) {
+	var req generateReq
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	res, err := s.resolveGenerate(&req)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	jobID, err := s.st.CreateJob("article", "pending", "已提交生成任务", "{}")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "创建生成任务失败："+err.Error(), "internal_error")
+		return
+	}
+	go s.runAsyncGenerate(jobID, res)
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"job_id":  jobID,
+		"status":  "pending",
+		"message": "已提交生成任务，请轮询任务状态",
+	})
+}
+
+func (s *Server) runAsyncGenerate(jobID int64, res *resolvedGen) {
+	ctx, cancel := context.WithTimeout(s.baseCtx, 300*time.Second)
+	defer cancel()
+	if err := s.st.UpdateJob(jobID, "running", 10, "正在请求 AI 生成 GEO 文章"); err != nil {
+		s.logger.Warn("更新生成任务状态失败", "job_id", jobID, "error", err)
+	}
+	gen := ai.NewGenerator(res.settings)
+	g, err := gen.GenerateArticle(ctx, res.genReq, nil)
+	if err != nil {
+		msg := "AI 生成失败：" + err.Error()
+		_ = s.st.FinishJob(jobID, "failed", msg)
+		s.logger.Warn("异步文章生成失败", "job_id", jobID, "error", err)
+		return
+	}
+	if err := s.st.UpdateJob(jobID, "running", 80, "正在保存结构化文章"); err != nil {
+		s.logger.Warn("更新生成任务状态失败", "job_id", jobID, "error", err)
+	}
+	saved, err := s.persistGenerated(res, g)
+	if err != nil {
+		msg := "保存文章失败：" + err.Error()
+		_ = s.st.FinishJob(jobID, "failed", msg)
+		s.logger.Error("异步保存文章失败", "job_id", jobID, "error", err)
+		return
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"article_id":     saved.ID,
+		"article_title":  saved.Title,
+		"article_slug":   saved.Slug,
+		"article_status": saved.Status,
+		"word_count":     saved.WordCount,
+	})
+	_ = s.st.SetJobPayload(jobID, string(payload))
+	_ = s.st.FinishJob(jobID, "done", "文章已生成")
+}
+
 func (s *Server) handleGenerateArticleStream(w http.ResponseWriter, r *http.Request) {
 	var req generateReq
 	if !decodeJSON(w, r, &req) {

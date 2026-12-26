@@ -188,6 +188,12 @@ export const api = {
       unwrapArticle(await request<unknown>(`/articles/${id}/unpublish`, { method: 'POST' })),
     generate: async (body: GenerateRequest) =>
       unwrapArticle(await request<unknown>('/articles/generate', { method: 'POST', body, timeout: 180000 })),
+    /** 异步生成：立即返回 job_id，避免长连接被代理或预览通道切断 */
+    generateAsync: (body: GenerateRequest) =>
+      request<{ job_id: number; status: string; message: string }>('/articles/generate/async', {
+        method: 'POST',
+        body,
+      }),
   },
 
   links: {

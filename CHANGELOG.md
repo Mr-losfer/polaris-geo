@@ -4,6 +4,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.4] - 2026-12-26
+
+### Fixed
+
+- **根治 AI 生成连接中断**：新增异步生成接口 `POST /api/v1/articles/generate/async`，立即返回 `job_id`，由后端独立 goroutine 调用第三方 OpenAI 兼容上游并完成落库；前端「AI 生成」改用后台任务 + 轮询（2 秒间隔，显示进度与状态），彻底不依赖 SSE/长连接，避免浏览器预览通道或反向代理超时导致的「服务暂时不可用」「生成连接中断」。
+- `GET /api/v1/jobs/:id` 增加 `result` 字段，返回 `article_id`、`article_title`、`article_slug`、`article_status`、`word_count`。
+- 流式接口在收到 5xx 或不兼容响应时也回退普通模式；保留 `: connected` / `: keepalive` 心跳。
+
 ## [0.1.3] - 2026-12-26
 
 ### Fixed

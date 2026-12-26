@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, streamGenerate } from '../lib/api';
+import { api } from '../lib/api';
 import type { Article, Keyword } from '../lib/types-data';
 import { useToast } from '../lib/toast';
 import { Alert } from './Alert';
@@ -32,7 +32,25 @@ const LENGTH_HINTS: Record<LengthKey, string> = {
 
 const ANGLE_PRESETS = ['对比评测', '选型指南', '概念科普', '行业趋势', '实操教程'];
 
-type GenStatus = 'idle' | 'streaming' | 'error';
+type GenStatus = 'idle' | 'generating' | 'error';
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
   const toast = useToast();
@@ -45,12 +63,12 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
   const [keywords, setKeywords] = useState<Keyword[]>([]);
   const [defaultTone, setDefaultTone] = useState('');
   const [status, setStatus] = useState<GenStatus>('idle');
-  const [streamText, setStreamText] = useState('');
+  const [progressText, setProgressText] = useState('');
+  const [progress, setProgress] = useState(0);
   const [fieldError, setFieldError] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const closedRef = useRef(false);
-  const previewRef = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +82,8 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
     setLength('medium');
     setAutoPublish(false);
     setStatus('idle');
-    setStreamText('');
+    setProgressText('');
+    setProgress(0);
     setFieldError('');
     setErrorMsg('');
     let alive = true;
@@ -92,13 +111,6 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
     [],
   );
 
-  useEffect(() => {
-    if (status === 'streaming' && previewRef.current) {
-      const el = previewRef.current;
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [streamText, status]);
-
   const handleClose = useCallback(() => {
     closedRef.current = true;
     abortRef.current?.abort();
@@ -117,33 +129,58 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
       setFieldError('请输入或选择一个关键词');
       return;
     }
-    if (status === 'streaming') return;
+    if (status === 'generating') return;
     setFieldError('');
     setErrorMsg('');
-    setStreamText('');
-    setStatus('streaming');
+    setProgressText('已提交生成任务，等待 AI 响应…');
+    setProgress(5);
+    setStatus('generating');
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const article = await streamGenerate(
-        {
-          keyword: kw,
-          title: title.trim() || undefined,
-          angle: angle.trim() || undefined,
-          tone: tone.trim() || undefined,
-          length,
-          auto_publish: autoPublish,
-        },
-        { signal: controller.signal, onDelta: (text) => setStreamText((prev) => prev + text), onFallback: (reason) => toast.info(reason) },
-      );
-      abortRef.current = null;
-      toast.success(article.status === 'published' ? '文章已生成并发布' : '文章已生成');
-      onDone(article);
+      const task = await api.articles.generateAsync({
+        keyword: kw,
+        title: title.trim() || undefined,
+        angle: angle.trim() || undefined,
+        tone: tone.trim() || undefined,
+        length,
+        auto_publish: autoPublish,
+      });
+      const deadline = Date.now() + 300000;
+      let transient = 0;
+      while (Date.now() < deadline) {
+        await wait(2000, controller.signal);
+        let job;
+        try {
+          job = await api.jobs.get(task.job_id);
+          transient = 0;
+        } catch (pollErr) {
+          if (pollErr instanceof Error && pollErr.name === 'AbortError') throw pollErr;
+          transient += 1;
+          if (transient >= 5) throw new Error('查询生成状态失败，请检查网络连接后重试');
+          continue;
+        }
+        setProgress(job.progress || 10);
+        setProgressText(job.message || '正在生成…');
+        if (job.status === 'done') {
+          const articleId = job.result?.article_id;
+          if (!articleId) throw new Error('生成完成但未找到文章记录，请刷新文章列表');
+          const article = await api.articles.get(articleId);
+          abortRef.current = null;
+          toast.success(article.status === 'published' ? '文章已生成并发布' : '文章已生成');
+          onDone(article);
+          return;
+        }
+        if (job.status === 'failed') {
+          throw new Error(job.message || '生成失败，请检查 AI 配置后重试');
+        }
+      }
+      throw new Error('生成超时，请在文章列表中稍后查看结果');
     } catch (err) {
       abortRef.current = null;
       if (err instanceof Error && err.name === 'AbortError') {
         setStatus('idle');
-        if (!closedRef.current) toast.info('已停止生成');
+        if (!closedRef.current) toast.info('已停止等待，生成任务仍在后台继续');
         return;
       }
       setStatus('error');
@@ -152,9 +189,9 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
     }
   };
 
-  const streaming = status === 'streaming';
+  const streaming = status === 'generating';
   const suggestionKeywords = keywords.slice(0, 6);
-  const showPreview = streaming || status === 'error' || streamText.length > 0;
+  const showPreview = streaming || status === 'error';
 
   return (
     <Drawer
@@ -165,7 +202,7 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
       footer={
         streaming ? (
           <>
-            <span className="drawer-foot-note">正在流式生成，通常需要 30–90 秒</span>
+            <span className="drawer-foot-note">正在后台生成，通常需要 30–120 秒</span>
             <Button variant="secondary" onClick={handleCancel}>
               停止生成
             </Button>
@@ -285,11 +322,11 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
       {showPreview && (
         <div className="stream-section">
           <div className="stream-head">
-            <span className="field-label">生成预览</span>
+            <span className="field-label">生成状态</span>
             {streaming && (
               <span className="stream-status">
                 <Spinner size={13} />
-                正在生成 · 已接收 {streamText.length} 字
+                后台任务 · {progress}%
               </span>
             )}
           </div>
@@ -298,9 +335,14 @@ export function GenerateDrawer({ open, onClose, onDone }: GenerateDrawerProps) {
               {errorMsg || '生成失败，请检查 AI 配置后重试。'}
             </Alert>
           )}
-          <pre className="stream-preview" ref={previewRef} aria-live="polite">
-            {streamText || (streaming ? '正在请求模型，稍候将在此处实时显示生成内容…' : '')}
-          </pre>
+          {streaming && (
+            <div className="gen-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className="gen-progress-bar" style={{ width: `${Math.max(5, Math.min(100, progress))}%` }} />
+            </div>
+          )}
+          <p className="stream-status-text" aria-live="polite">
+            {progressText}
+          </p>
         </div>
       )}
     </Drawer>
