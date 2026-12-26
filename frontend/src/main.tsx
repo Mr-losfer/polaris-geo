@@ -15,6 +15,7 @@ import './styles/pages.css';
 import './styles/dashboard.css';
 import './styles/content.css';
 import './styles/settings.css';
+import './styles/submissions.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

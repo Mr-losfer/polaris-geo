@@ -112,6 +112,22 @@ var migrationStatements = []string{
 		ip TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	)`,
+	`CREATE TABLE IF NOT EXISTS submission_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		engine TEXT NOT NULL,
+		url TEXT NOT NULL,
+		article_id INTEGER,
+		mode TEXT NOT NULL DEFAULT 'auto',
+		status TEXT NOT NULL,
+		http_status INTEGER NOT NULL DEFAULT 0,
+		submitted_count INTEGER NOT NULL DEFAULT 0,
+		message TEXT NOT NULL DEFAULT '',
+		response_json TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_submission_logs_created_at ON submission_logs(created_at)`,
+	`CREATE INDEX IF NOT EXISTS idx_submission_logs_engine_ts ON submission_logs(engine, created_at)`,
+	`CREATE INDEX IF NOT EXISTS idx_submission_logs_url_engine ON submission_logs(url, engine, created_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_visits_ts ON visits(ts)`,
 	`CREATE INDEX IF NOT EXISTS idx_visits_event_ts ON visits(event, ts)`,
 	`CREATE INDEX IF NOT EXISTS idx_visits_source_ts ON visits(source, ts)`,

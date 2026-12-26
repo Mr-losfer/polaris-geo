@@ -4,6 +4,15 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.2] - 2026-12-26
+
+### Added
+
+- **收录提交引擎**：对接 IndexNow（免配置自动生成并托管 key 文件，覆盖 Bing / Yandex / Naver 等）、百度自动推送 JS（免配置页面端）、百度普通收录 API、Bing URL Submission API、Google Indexing API（Service Account OAuth2）、360 搜索主动推送、自定义 Webhook（适配搜狗/神马/自建服务）。
+- **自动提交与去重**：文章发布/更新自动通知引擎；定时补提交；按 URL + 引擎 + 文章更新时间去重，避免重复消耗配额；支持手动批量提交与单引擎连通测试。
+- **提交统计**：新增 `submission_logs` 表、`/api/v1/submissions/*` 接口、后台「收录提交」页面与统计面板的提交收录统计区块（KPI、按引擎分布、按天趋势、提交明细）。
+- 详见 [docs/SUBMISSIONS_CONTRACT.md](docs/SUBMISSIONS_CONTRACT.md)。提交仅通知引擎抓取，不保证收录效果。
+
 ## [0.1.1] - 2026-12-24
 
 ### Fixed

@@ -626,3 +626,32 @@ curl -sI "$BASE/go/<slug>"     # 期望 302 Location: https://example.com/landin
 # 11) 检查更新（无 Release 或网络失败也返回 200，error 字段说明原因）
 curl -s "$BASE/api/v1/system/updates/check" -H "$AUTH" | python3 -m json.tool
 ```
+
+## 12. 收录提交（v0.1.2）
+
+> 完整契约见 [SUBMISSIONS_CONTRACT.md](SUBMISSIONS_CONTRACT.md)。所有接口需 Bearer 认证，除公开 `GET /<indexnow_key>.txt`。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/settings/submissions` | 引擎列表、模式、启用与配置状态、自动提交策略、IndexNow key 与 keyLocation |
+| PUT | `/settings/submissions` | 局部更新策略与各引擎配置（凭据加密存储，传空或掩码保留原值） |
+| POST | `/submissions/submit` | 批量提交（`article_ids` / `urls` / `all_published`、`engines`、`force`），返回 `job_id` |
+| GET | `/submissions/jobs/:id` | 提交任务进度（与 `/jobs/:id` 同源） |
+| POST | `/submissions/engines/:engine/test` | 单引擎连通测试（用站点首页 URL，会消耗一次配额） |
+| GET | `/submissions/overview?range=30d` | 提交统计 KPI、按引擎、按天趋势、最近记录 |
+| GET | `/submissions/logs?range=&engine=&status=&page=&page_size=` | 提交日志分页 |
+| GET | `/<indexnow_key>.txt`（公开） | IndexNow 域名所有权验证文件 |
+
+`GET /dashboard/overview` 自 v0.1.2 起增加 `submissions` 字段（`urls`、`success`、`failed`、`success_rate`、`engines`、`recent`），与 `/submissions/overview` 口径一致。
+
+示例：
+
+```bash
+# 查看引擎与 IndexNow 自动生成的 key
+curl -s http://localhost:8080/api/v1/settings/submissions -H "Authorization: Bearer $TOKEN"
+
+# 手动将全部已发布文章提交到已启用的引擎
+curl -s -X POST http://localhost:8080/api/v1/submissions/submit \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"all_published":true,"mode":"manual","force":false}'
+```

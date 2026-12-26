@@ -21,6 +21,8 @@ func (s *Server) buildRouter() http.Handler {
 	r.Get("/sitemap.xml", s.handleSitemap)
 	r.Get("/robots.txt", s.handleRobots)
 	r.Get("/llms.txt", s.handleLlms)
+	// IndexNow 域名所有权验证文件（/<key>.txt），必须在 SPA fallback 之前注册。
+	r.Get("/{key}.txt", s.handleIndexNowKey)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -50,6 +52,8 @@ func (s *Server) buildRouter() http.Handler {
 			pr.Put("/settings/ai", s.handlePutAISettings)
 			pr.Get("/settings/update", s.handleGetUpdateSettings)
 			pr.Put("/settings/update", s.handlePutUpdateSettings)
+			pr.Get("/settings/submissions", s.handleGetSubmissionSettings)
+			pr.Put("/settings/submissions", s.handlePutSubmissionSettings)
 			pr.Post("/ai/test", s.handleAITest)
 			pr.Get("/ai/models", s.handleAIModels)
 
@@ -74,6 +78,12 @@ func (s *Server) buildRouter() http.Handler {
 			pr.Post("/links", s.handleCreateLink)
 			pr.Put("/links/{id}", s.handleUpdateLink)
 			pr.Delete("/links/{id}", s.handleDeleteLink)
+
+			pr.Post("/submissions/submit", s.handleSubmitSubmissions)
+			pr.Get("/submissions/jobs/{id}", s.handleGetSubmissionJob)
+			pr.Post("/submissions/engines/{engine}/test", s.handleTestSubmissionEngine)
+			pr.Get("/submissions/overview", s.handleSubmissionOverview)
+			pr.Get("/submissions/logs", s.handleSubmissionLogs)
 
 			pr.Get("/dashboard/overview", s.handleOverview)
 			pr.Get("/analytics/sources", s.handleAnalyticsSources)

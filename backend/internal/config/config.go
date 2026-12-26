@@ -2,6 +2,9 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
 	"os"
 	"strings"
 )
@@ -77,7 +80,55 @@ func DefaultSettings(githubRepo string) map[string]string {
 		"update.token":      "",
 		"update.auto_check": "true",
 		"update.channel":    "stable",
+
+		// 收录提交（submit.*）：凭据字段为空，敏感项由 store.EncryptedSetting 加密落库。
+		"submit.auto_on_publish":                "true",
+		"submit.auto_on_update":                 "true",
+		"submit.scheduled_retry":                "true",
+		"submit.indexnow_key":                   "",
+		"submit.engine.indexnow_enabled":        "true",
+		"submit.engine.baidu_js_enabled":        "true",
+		"submit.engine.baidu_api_enabled":       "false",
+		"submit.baidu_token":                    "",
+		"submit.engine.bing_api_enabled":        "false",
+		"submit.bing_api_key":                   "",
+		"submit.engine.google_indexing_enabled": "false",
+		"submit.google_service_account":         "",
+		"submit.engine.so360_enabled":           "false",
+		"submit.so360_token":                    "",
+		"submit.so360_endpoint":                 "",
+		"submit.engine.custom_webhook_enabled":  "false",
+		"submit.webhook_endpoint":               "",
+		"submit.webhook_method":                 "POST",
+		"submit.webhook_headers":                "",
+		"submit.webhook_body_template":          "",
+		"submit.webhook_token":                  "",
+		"submit.webhook_batch_mode":             "true",
 	}
+}
+
+// EnsureIndexNowKey 在 submit.indexnow_key 为空时生成 32 位小写十六进制 key 并持久化。
+// 该 key 需由本服务公开托管（GET /<key>.txt），因此不以加密方式存储。
+func EnsureIndexNowKey(st interface {
+	GetSetting(string) (string, bool, error)
+	SetSetting(string, string) error
+}) (string, error) {
+	key, ok, err := st.GetSetting("submit.indexnow_key")
+	if err != nil {
+		return "", err
+	}
+	if ok && strings.TrimSpace(key) != "" {
+		return strings.TrimSpace(key), nil
+	}
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("生成 IndexNow key 失败: %w", err)
+	}
+	key = hex.EncodeToString(buf)
+	if err := st.SetSetting("submit.indexnow_key", key); err != nil {
+		return "", fmt.Errorf("保存 IndexNow key 失败: %w", err)
+	}
+	return key, nil
 }
 
 func envOr(key, def string) string {

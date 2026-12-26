@@ -123,3 +123,18 @@ type UpdateHistory struct {
 	Message     string
 	CreatedAt   int64
 }
+
+// SubmissionLog 对应 submission_logs 表，记录每次向第三方引擎的提交结果。
+type SubmissionLog struct {
+	ID             int64
+	Engine         string
+	URL            string
+	ArticleID      sql.NullInt64
+	Mode           string
+	Status         string
+	HTTPStatus     int
+	SubmittedCount int
+	Message        string
+	ResponseJSON   string
+	CreatedAt      int64
+}

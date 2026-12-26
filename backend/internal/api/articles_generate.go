@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Mr-losfer/polaris-geo/backend/internal/ai"
@@ -249,16 +250,43 @@ func (s *Server) handleGenerateArticleStream(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
 
+	// Serialize all writes (events + keepalive comments) because ResponseWriter
+	// is not safe for concurrent use. Periodic SSE comments keep reverse proxies
+	// (e.g. Nginx default proxy_read_timeout 60s) from dropping long AI generations.
+	var writeMu sync.Mutex
+	writeRaw := func(raw string) bool {
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		if _, werr := fmt.Fprint(w, raw); werr != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
+	}
+	writeRaw(": connected\n\n")
+	stopKeepalive := make(chan struct{})
+	defer close(stopKeepalive)
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopKeepalive:
+				return
+			case <-ticker.C:
+				if !writeRaw(": keepalive\n\n") {
+					return
+				}
+			}
+		}
+	}()
+
 	writeEvent := func(v any) bool {
 		b, merr := json.Marshal(v)
 		if merr != nil {
 			return false
 		}
-		if _, werr := fmt.Fprintf(w, "data: %s\n\n", b); werr != nil {
-			return false
-		}
-		flusher.Flush()
-		return true
+		return writeRaw("data: " + string(b) + "\n\n")
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 300*time.Second)

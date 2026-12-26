@@ -247,7 +247,7 @@ export async function streamGenerate(
       /* ignore */
     }
     if (err instanceof Error && err.name === 'AbortError') throw err;
-    throw new ApiError('生成连接中断，请检查网络后重试', 0, 'network');
+    throw new ApiError('生成连接中断：上游 AI 服务或反向代理断开连接，请重试；持续出现请检查 AI 的 max_tokens 与代理超时设置', 0, 'network');
   }
 
   if (streamError) throw new ApiError(streamError, 0, 'stream_error');

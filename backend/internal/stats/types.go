@@ -110,19 +110,88 @@ type RecentVisit struct {
 	Referer string `json:"referer"`
 }
 
+// SubmissionKPIs 是收录提交概览的 KPI 区块。
+type SubmissionKPIs struct {
+	URLsSubmitted     int64   `json:"urls_submitted"`
+	Success           int64   `json:"success"`
+	Failed            int64   `json:"failed"`
+	SuccessRate       float64 `json:"success_rate"`
+	EnabledEngines    int64   `json:"enabled_engines"`
+	ZeroConfigEngines int64   `json:"zero_config_engines"`
+}
+
+// SubmissionEngine 是单个引擎的提交统计。
+type SubmissionEngine struct {
+	Engine          string  `json:"engine"`
+	Name            string  `json:"name"`
+	Mode            string  `json:"mode"`
+	Enabled         bool    `json:"enabled"`
+	Success         int64   `json:"success"`
+	Failed          int64   `json:"failed"`
+	SuccessRate     float64 `json:"success_rate"`
+	LastSubmittedAt *string `json:"last_submitted_at"`
+}
+
+// SubmissionTimePoint 是按天补齐后的提交趋势点。
+type SubmissionTimePoint struct {
+	Date    string `json:"date"`
+	Success int64  `json:"success"`
+	Failed  int64  `json:"failed"`
+}
+
+// SubmissionRecent 是最近一条提交日志。
+type SubmissionRecent struct {
+	ID         int64  `json:"id"`
+	Ts         string `json:"ts"`
+	Engine     string `json:"engine"`
+	URL        string `json:"url"`
+	ArticleID  *int64 `json:"article_id"`
+	Mode       string `json:"mode"`
+	Status     string `json:"status"`
+	HTTPStatus int    `json:"http_status"`
+	Message    string `json:"message"`
+}
+
+// SubmissionsResponse 是 GET /submissions/overview 的响应。
+type SubmissionsResponse struct {
+	Range      string                `json:"range"`
+	KPIs       SubmissionKPIs        `json:"kpis"`
+	Engines    []SubmissionEngine    `json:"engines"`
+	Timeseries []SubmissionTimePoint `json:"timeseries"`
+	Recent     []SubmissionRecent    `json:"recent"`
+}
+
+// DashboardSubmissionEngine 是 Dashboard 提交收录区块的按引擎分布。
+type DashboardSubmissionEngine struct {
+	Name    string `json:"name"`
+	Success int64  `json:"success"`
+	Failed  int64  `json:"failed"`
+}
+
+// DashboardSubmissions 是 GET /dashboard/overview 新增的 submissions 区块。
+type DashboardSubmissions struct {
+	URLs        int64                       `json:"urls"`
+	Success     int64                       `json:"success"`
+	Failed      int64                       `json:"failed"`
+	SuccessRate float64                     `json:"success_rate"`
+	Engines     []DashboardSubmissionEngine `json:"engines"`
+	Recent      []SubmissionRecent          `json:"recent"`
+}
+
 // OverviewResponse is the response of GET /dashboard/overview.
 type OverviewResponse struct {
-	Range          string          `json:"range"`
-	KPIs           KPIs            `json:"kpis"`
-	Deltas         Deltas          `json:"deltas"`
-	Timeseries     []TimePoint     `json:"timeseries"`
-	Sources        []NameValue     `json:"sources"`
-	Engines        []NameValue     `json:"engines"`
-	TopArticles    []TopArticle    `json:"top_articles"`
-	TopLinks       []TopLink       `json:"top_links"`
-	TopKeywords    []TopKeyword    `json:"top_keywords"`
-	RecentArticles []RecentArticle `json:"recent_articles"`
-	RecentVisits   []RecentVisit   `json:"recent_visits"`
+	Range          string                `json:"range"`
+	KPIs           KPIs                  `json:"kpis"`
+	Deltas         Deltas                `json:"deltas"`
+	Timeseries     []TimePoint           `json:"timeseries"`
+	Sources        []NameValue           `json:"sources"`
+	Engines        []NameValue           `json:"engines"`
+	TopArticles    []TopArticle          `json:"top_articles"`
+	TopLinks       []TopLink             `json:"top_links"`
+	TopKeywords    []TopKeyword          `json:"top_keywords"`
+	RecentArticles []RecentArticle       `json:"recent_articles"`
+	RecentVisits   []RecentVisit         `json:"recent_visits"`
+	Submissions    *DashboardSubmissions `json:"submissions"`
 }
 
 func roundN(v float64, n int) float64 {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/Mr-losfer/polaris-geo/backend/internal/api"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/config"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/store"
+	"github.com/Mr-losfer/polaris-geo/backend/internal/submitter"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/updater"
 )
 
@@ -84,6 +86,9 @@ func runServer() error {
 	if err := upgradeLegacyMaxTokens(st); err != nil {
 		logger.Warn("升级 ai.max_tokens 默认值失败", "error", err)
 	}
+	if _, err := config.EnsureIndexNowKey(st); err != nil {
+		return fmt.Errorf("初始化 IndexNow key 失败: %w", err)
+	}
 	if err := bootstrapAdmin(cfg, st, logger); err != nil {
 		return err
 	}
@@ -110,6 +115,7 @@ func runServer() error {
 	}
 
 	go cleanupVisitsLoop(ctx, st, logger)
+	go scheduledSubmitLoop(ctx, st, logger)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -194,6 +200,67 @@ func cleanupVisitsLoop(ctx context.Context, st *store.Store, logger *slog.Logger
 	run()
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			run()
+		}
+	}
+}
+
+// scheduledSubmitLoop 每 6 小时（可由 POLARIS_SUBMIT_INTERVAL 覆盖）扫描已发布文章补提交。
+// 去重逻辑由 submitter.Runner 负责，ctx 取消时优雅退出。
+func scheduledSubmitLoop(ctx context.Context, st *store.Store, logger *slog.Logger) {
+	interval := 6 * time.Hour
+	if raw := strings.TrimSpace(os.Getenv("POLARIS_SUBMIT_INTERVAL")); raw != "" {
+		if d, err := time.ParseDuration(raw); err == nil && d >= time.Minute {
+			interval = d
+		} else {
+			logger.Warn("POLARIS_SUBMIT_INTERVAL 无效，已回退为 6h", "raw", raw)
+		}
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	runner := &submitter.Runner{Store: st, Logger: logger}
+
+	run := func() {
+		if ctx.Err() != nil || !st.BoolSetting(submitter.KeyScheduledRetry, true) {
+			return
+		}
+		site := strings.TrimRight(strings.TrimSpace(st.StringSetting("site.url", "")), "/")
+		u, err := url.Parse(site)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(u.Hostname()) == "" {
+			return
+		}
+		engines := submitter.ActiveSubmitEngines(st)
+		if len(engines) == 0 {
+			return
+		}
+		arts, err := st.AllPublishedArticles()
+		if err != nil {
+			logger.Warn("scheduled submission load articles failed", "error", err.Error())
+			return
+		}
+		if len(arts) == 0 {
+			return
+		}
+		targets := make([]submitter.Target, 0, len(arts))
+		for i := range arts {
+			targets = append(targets, submitter.Target{
+				URL:       site + "/blog/" + url.PathEscape(arts[i].Slug),
+				ArticleID: arts[i].ID,
+				UpdatedAt: arts[i].UpdatedAt,
+			})
+		}
+		stats := runner.Run(ctx, submitter.RunOptions{
+			Engines: engines, Targets: targets, Mode: "scheduled",
+		})
+		logger.Info("scheduled submission completed",
+			"engines", len(engines), "targets", len(targets),
+			"success", stats.Success, "failed", stats.Failed, "skipped", stats.Skipped)
+	}
 	for {
 		select {
 		case <-ctx.Done():

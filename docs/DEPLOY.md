@@ -224,7 +224,8 @@ server {
 - **SSE**：`/api/v1/articles/generate/stream` 使用 `text/event-stream`，务必设置 `proxy_buffering off` 与足够长的 `proxy_read_timeout`（建议 300s），并 `proxy_http_version 1.1`。
 - **客户端 IP**：`X-Forwarded-For` 用于来源 IP 哈希、登录与追踪限流；Nginx 需覆盖/追加该头。后端只信任来自反向代理的该头（部署时限制 8080 仅监听 127.0.0.1）。
 - 若使用 CDN 或双层代理，确保最左侧真实客户端 IP 的传递方式与后端信任策略一致。
-- 大模型生成长文章可能耗时 1–3 分钟，Nginx 的 `send_timeout` / `proxy_read_timeout` 不宜过短。
+- 大模型生成长文章可能耗时 1–3 分钟，Nginx 的 `send_timeout` / `proxy_read_timeout` 不宜过短；后端 SSE 每 15 秒发送 `: keepalive` 注释保活，但仍建议保持 300s 读超时。
+- 若前端报「生成连接中断，请检查网络后重试」，按顺序排查：① 上游模型是否为推理模型且 `ai.max_tokens` 过小（默认 16384，可继续调高）；② 反向代理 / CDN 是否存在 60s 读超时或缓冲；③ 上游 AI 服务是否中途断开（查看 `docker logs` / 服务日志）；④ 后台「设置 → AI 配置」点击「测试连接」确认 Base URL 与密钥有效。
 
 ### 2.2 Caddy
 

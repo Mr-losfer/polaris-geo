@@ -1,6 +1,8 @@
 # Polaris GEO — 工程契约（v1.0）
 
 > 本文件是后端、前端、部署三条线的唯一接口基准。任何实现与本文件冲突的地方，以本文件为准；确需变更，先改本文件再做实现。
+>
+> **增量契约**：收录提交（各搜索引擎对接、自动提交、提交统计）见 [docs/SUBMISSIONS_CONTRACT.md](SUBMISSIONS_CONTRACT.md)，与本文档共同构成完整接口基准。
 
 ## 1. 产品定位
 
@@ -29,7 +31,7 @@ polaris-geo/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .github/workflows/{ci.yml,release.yml}
-├── docs/{CONTRACT.md,ARCHITECTURE.md,API.md,DESIGN.md,DEPLOY.md}
+├── docs/{CONTRACT.md,SUBMISSIONS_CONTRACT.md,ARCHITECTURE.md,API.md,DESIGN.md,DEPLOY.md}
 ├── scripts/{dev.sh,update.sh?}
 ├── backend/
 │   ├── go.mod (module github.com/Mr-losfer/polaris-geo/backend)
@@ -40,6 +42,7 @@ polaris-geo/
 │       ├── ai/        # OpenAI 兼容客户端 + GEO 提示词 + 输出解析
 │       ├── tracker/   # 来源/引擎识别 UA Referer 分类
 │       ├── stats/     # 统计聚合查询
+│       ├── submitter/ # 各搜索引擎/自定义 Webhook 提交引擎（v0.1.2）
 │       ├── updater/   # GitHub Release 检查、Docker/二进制更新
 │       ├── api/       # HTTP handlers、中间件、路由
 │       └── webui/     # go:embed dist + SPA fallback

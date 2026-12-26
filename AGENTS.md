@@ -22,12 +22,13 @@
 | `backend/internal/ai` | Go | OpenAI 兼容客户端（流式/非流式）、GEO 提示词、JSON 解析兜底、字数/阅读时长、JSON-LD 构建 |
 | `backend/internal/tracker` | Go | 来源/AI 引擎/设备识别、机器人过滤、IP 哈希（核心逻辑必须有单测） |
 | `backend/internal/stats` | Go | 统计聚合、环比、时间序列补零 |
+| `backend/internal/submitter` | Go | 第三方引擎收录提交（IndexNow、百度、Bing、Google、360、自定义 Webhook）与去重、日志 |
 | `backend/internal/updater` | Go | GitHub Release 检查、semver 比较、Docker/二进制更新、历史 |
 | `backend/internal/api` | Go + chi | `/api/v1/*` 路由与 handler、认证/限流/CORS 中间件、`/go/:slug`、`/r/:slug`、`/api/v1/track` |
 | `backend/internal/webui` | Go | `//go:embed all:dist` 嵌入前端；静态资源 + SPA fallback；SSR 公开页（`/blog/:slug`、`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/t.js`） |
 | `backend/internal/webui/dist` | 构建产物 | 前端输出目录；仓库只保留 `.gitkeep`（`.gitignore` 忽略其余内容） |
 | `frontend/` | React 18 + TypeScript + Vite 5 + react-router-dom v6 | 管理后台 SPA；**手写 CSS 变量设计系统 + 自绘 SVG 图表**，不引 UI 库/图表库 |
-| `docs/` | Markdown | `CONTRACT.md`（唯一基准）、`ARCHITECTURE.md`、`API.md`、`DESIGN.md`、`DEPLOY.md` |
+| `docs/` | Markdown | `CONTRACT.md`（总基准）、`SUBMISSIONS_CONTRACT.md`（收录提交增量契约）、`ARCHITECTURE.md`、`API.md`、`DESIGN.md`、`DEPLOY.md` |
 | `scripts/` | Bash | `dev.sh`、`build.sh`、`release.sh` |
 | `.github/workflows/` | GitHub Actions | `ci.yml`、`release.yml`、`docker.yml` |
 | 根目录 | — | `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.env.example`、`Makefile`、`README.md`、`AGENTS.md`、`CHANGELOG.md`、`LICENSE` |
@@ -99,7 +100,7 @@ docker build -t ghcr.io/mr-losfer/polaris-geo:local .
 
 ## 5. 开发前必读
 
-1. **[docs/CONTRACT.md](docs/CONTRACT.md) 是接口唯一基准**：字段名、路径、状态码、错误体、默认值、Schema、设计 token、CI/部署约定都以它为准。
+1. **[docs/CONTRACT.md](docs/CONTRACT.md) 与 [docs/SUBMISSIONS_CONTRACT.md](docs/SUBMISSIONS_CONTRACT.md) 是接口唯一基准**：字段名、路径、状态码、错误体、默认值、Schema、设计 token、CI/部署约定都以它们为准。
 2. 实现与契约冲突时，**以契约为准**；确需变更契约，先生改 `CONTRACT.md`（以及同步文档），再改实现。
 3. 不发明契约之外的接口；`docs/API.md` 与契约保持同步。
 4. 数据库设计以契约第 4 节与 `backend/internal/store/migrations.go` 为准，字段名不可改。

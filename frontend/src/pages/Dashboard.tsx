@@ -12,11 +12,12 @@ import { LoadingBar, Skeleton } from '../components/Spinner';
 import { PageHeader } from '../components/PageHeader';
 import { Segmented } from '../components/Segmented';
 import { Sparkline } from '../components/Sparkline';
-import { StatusBadge } from '../components/Badge';
+import { Badge, StatusBadge } from '../components/Badge';
 import { api } from '../lib/api';
 import type { DashboardOverview, RangeKey, TimeseriesPoint } from '../lib/types-data';
-import { formatNumber, formatPercent, formatRelative, hostnameOf } from '../lib/format';
-import { SOURCE_LABELS } from '../lib/labels';
+import type { SubmissionLog, SubmissionTimeseriesPoint } from '../lib/types';
+import { formatNumber, formatPercent, formatRelative, formatShortDate, hostnameOf, truncate } from '../lib/format';
+import { SOURCE_LABELS, SUBMISSION_MODE_LABELS, SUBMISSION_STATUS_LABELS, submissionEngineLabel } from '../lib/labels';
 import { useDocumentTitle } from '../lib/hooks';
 
 const RANGE_OPTIONS: { value: RangeKey; label: string }[] = [
@@ -56,6 +57,155 @@ function Delta({ value }: { value: number | null | undefined }) {
 
 function sparkValues(series: TimeseriesPoint[], metric: TrendMetric): number[] {
   return series.slice(-30).map((point) => Number(point[metric]) || 0);
+}
+
+function niceStep(raw: number): number {
+  if (!Number.isFinite(raw) || raw <= 0) return 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  return Math.max(1, Math.round(mult * mag));
+}
+
+function dailyFromRecent(recent: SubmissionLog[]): SubmissionTimeseriesPoint[] {
+  const map = new Map<string, SubmissionTimeseriesPoint>();
+  for (const item of recent) {
+    const date = (item.ts || '').slice(0, 10);
+    if (!date) continue;
+    const point = map.get(date) || { date, success: 0, failed: 0 };
+    if (item.status === 'success') point.success += 1;
+    else if (item.status === 'failed') point.failed += 1;
+    map.set(date, point);
+  }
+  return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function SubmissionTrendChart({ points }: { points: SubmissionTimeseriesPoint[] }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => setWidth(el.clientWidth);
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  const data = points.slice(-90);
+  const total = data.reduce((sum, p) => sum + (Number(p.success) || 0) + (Number(p.failed) || 0), 0);
+  if (data.length === 0 || total === 0) {
+    return (
+      <div className="chart-empty">
+        <Empty compact title="暂无提交趋势" description="产生提交记录后，这里会按日展示成功与失败次数。" />
+      </div>
+    );
+  }
+
+  const w = Math.max(width || 560, 260);
+  const h = 210;
+  const m = { top: 12, right: 8, bottom: 26, left: 36 };
+  const iw = Math.max(10, w - m.left - m.right);
+  const ih = h - m.top - m.bottom;
+  const maxV = Math.max(...data.map((p) => (Number(p.success) || 0) + (Number(p.failed) || 0)), 0);
+  const step = niceStep(maxV / 3);
+  const yMax = step * 3;
+  const yAt = (v: number) => m.top + ih - (v / yMax) * ih;
+  const baseY = m.top + ih;
+  const slot = iw / data.length;
+  const barW = Math.max(1.5, Math.min(18, slot * 0.64));
+  const xAt = (i: number) => m.left + i * slot + (slot - barW) / 2;
+  const ticks = [0, step, step * 2, step * 3];
+
+  const maxLabels = w < 480 ? 4 : 7;
+  const labelStep = Math.max(1, Math.ceil((data.length - 1) / (maxLabels - 1)));
+  const labelIdx: number[] = [];
+  for (let i = 0; i < data.length; i += labelStep) labelIdx.push(i);
+  if (labelIdx[labelIdx.length - 1] !== data.length - 1) labelIdx.push(data.length - 1);
+
+  const handleMove = (clientX: number) => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const idx = Math.floor(((clientX - rect.left - m.left) / iw) * data.length);
+    setHover(Math.min(data.length - 1, Math.max(0, idx)));
+  };
+  const hovered = hover !== null ? data[hover] : null;
+  const hoverTotal = hovered ? (Number(hovered.success) || 0) + (Number(hovered.failed) || 0) : 0;
+  const tooltipLeft = hover !== null ? Math.min(Math.max(xAt(hover) + barW / 2, 70), w - 70) : 0;
+
+  return (
+    <div className="chart-wrap" ref={wrapRef} style={{ height: h }}>
+      <svg className="chart-svg" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label="按天提交趋势，蓝色为成功，深灰为失败">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={m.left} x2={m.left + iw} y1={yAt(t)} y2={yAt(t)} stroke="var(--line)" strokeWidth="1" />
+            <text x={m.left - 7} y={yAt(t) + 4} textAnchor="end" className="chart-axis-text">
+              {formatNumber(t)}
+            </text>
+          </g>
+        ))}
+        {labelIdx.map((i) => (
+          <text
+            key={i}
+            x={xAt(i) + barW / 2}
+            y={h - 8}
+            textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}
+            className="chart-axis-text"
+          >
+            {formatShortDate(data[i].date)}
+          </text>
+        ))}
+        {data.map((p, i) => {
+          const success = Math.max(0, Number(p.success) || 0);
+          const failed = Math.max(0, Number(p.failed) || 0);
+          const ySuccess = yAt(success);
+          const yFailed = yAt(success + failed);
+          const x = xAt(i);
+          return (
+            <g key={p.date}>
+              {success > 0 && <rect x={x} y={ySuccess} width={barW} height={Math.max(1, baseY - ySuccess)} fill="var(--brand)" rx={Math.min(2, barW / 2)} />}
+              {failed > 0 && <rect x={x} y={yFailed} width={barW} height={Math.max(1, ySuccess - yFailed)} fill="var(--ink)" opacity="0.42" rx={Math.min(2, barW / 2)} />}
+            </g>
+          );
+        })}
+        <rect
+          x={m.left}
+          y={m.top}
+          width={iw}
+          height={ih}
+          fill="transparent"
+          onMouseMove={(e) => handleMove(e.clientX)}
+          onMouseLeave={() => setHover(null)}
+          onTouchStart={(e) => handleMove(e.touches[0].clientX)}
+          onTouchMove={(e) => handleMove(e.touches[0].clientX)}
+          onTouchEnd={() => setHover(null)}
+        />
+      </svg>
+      {hovered && (
+        <div className="chart-tooltip" style={{ left: tooltipLeft, top: Math.max(yAt(hoverTotal) - 8, 40) }}>
+          <div className="chart-tooltip-date">{hovered.date}</div>
+          <div className="chart-tooltip-value">
+            <span className="chart-tooltip-dot" />
+            成功
+            <strong>{formatNumber(hovered.success)}</strong>
+          </div>
+          <div className="chart-tooltip-value">
+            <span className="chart-tooltip-dot chart-tooltip-dot--dark" />
+            失败
+            <strong>{formatNumber(hovered.failed)}</strong>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Dashboard() {
@@ -306,6 +456,159 @@ export function Dashboard() {
           )}
         </Card>
       </div>
+
+      <div className="dash-section-head">
+        <div>
+          <h2 className="dash-section-title">提交收录统计</h2>
+          <p className="dash-section-sub">通知搜索引擎抓取的概况；提交仅用于通知抓取，不保证收录或排名。</p>
+        </div>
+        <Link to="/submissions" className="text-link card-head-link">
+          管理收录提交
+          <Icon name="chevron" size={13} className="chev-right" />
+        </Link>
+      </div>
+
+      {(() => {
+        const sub = data.submissions;
+        const subSuccess = Number(sub?.success) || 0;
+        const subFailed = Number(sub?.failed) || 0;
+        const subUrls = Number(sub?.urls) || 0;
+        const subEngines = Array.isArray(sub?.engines) ? sub.engines : [];
+        const subRecent = Array.isArray(sub?.recent) ? sub.recent : [];
+        const hasSubmissions = subUrls > 0 || subSuccess > 0 || subFailed > 0 || subEngines.length > 0 || subRecent.length > 0;
+
+        if (!hasSubmissions) {
+          return (
+            <Card className="submission-dash-empty">
+              <Empty
+                title="暂无提交记录"
+                description="启用免配置引擎或配置 API 凭据后，发布文章将自动通知引擎抓取；也可前往收录提交页面手动提交。"
+                action={
+                  <Link to="/submissions" className="btn btn--primary">
+                    <Icon name="external" size={16} />
+                    前往收录提交
+                  </Link>
+                }
+              />
+            </Card>
+          );
+        }
+
+        const points = Array.isArray(sub?.timeseries) && sub.timeseries.length > 0
+          ? sub.timeseries
+          : dailyFromRecent(subRecent);
+        const maxEngine = Math.max(1, ...subEngines.map((e) => (Number(e.success) || 0) + (Number(e.failed) || 0)));
+
+        return (
+          <>
+            <div className="submission-dash-strip">
+              <div className="submission-dash-stat">
+                <span>提交 URL</span>
+                <strong className="num">{formatNumber(subUrls)}</strong>
+              </div>
+              <div className="submission-dash-stat">
+                <span>成功</span>
+                <strong className="num submission-dash-success">{formatNumber(subSuccess)}</strong>
+              </div>
+              <div className="submission-dash-stat">
+                <span>失败</span>
+                <strong className="num">{formatNumber(subFailed)}</strong>
+              </div>
+              <div className="submission-dash-stat">
+                <span>成功率</span>
+                <strong className="num">{formatPercent(sub?.success_rate, 1)}</strong>
+              </div>
+            </div>
+
+            <div className="dash-grid-2">
+              <Card title="按引擎提交分布" subtitle="各引擎成功与失败次数，蓝色为成功、深灰为失败">
+                {subEngines.length > 0 ? (
+                  <div className="table-wrap">
+                    <table className="table table--compact sub-engine-table">
+                      <thead>
+                        <tr>
+                          <th>引擎</th>
+                          <th>分布</th>
+                          <th className="num">成功</th>
+                          <th className="num">失败</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {subEngines.slice(0, 8).map((item, idx) => {
+                          const success = Number(item.success) || 0;
+                          const failed = Number(item.failed) || 0;
+                          const total = success + failed;
+                          return (
+                            <tr key={`${item.name}-${idx}`}>
+                              <td className="sub-engine-name" title={item.name}>{item.name || '未知引擎'}</td>
+                              <td>
+                                <div className="sub-engine-bar" title={`成功 ${success} · 失败 ${failed}`}>
+                                  <span className="sub-engine-bar-ok" style={{ width: `${(success / maxEngine) * 100}%` }} />
+                                  <span className="sub-engine-bar-fail" style={{ width: `${(failed / maxEngine) * 100}%` }} />
+                                </div>
+                              </td>
+                              <td className="num submission-dash-success">{formatNumber(success)}</td>
+                              <td className="num">{formatNumber(failed)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <Empty compact title="暂无引擎分布" description="产生提交记录后，这里会按引擎展示成功与失败次数。" />
+                )}
+              </Card>
+
+              <Card
+                title="按天提交趋势"
+                subtitle={Array.isArray(sub?.timeseries) ? '蓝为成功，深灰为失败' : '基于最近提交记录按日汇总，蓝为成功、深灰为失败'}
+              >
+                <SubmissionTrendChart points={points} />
+              </Card>
+            </div>
+
+            <Card
+              title="最近提交记录"
+              subtitle="最近 5 条通知引擎抓取的结果"
+              action={
+                <Link to="/submissions" className="text-link card-head-link">
+                  查看全部
+                  <Icon name="chevron" size={13} className="chev-right" />
+                </Link>
+              }
+            >
+              {subRecent.length > 0 ? (
+                <div className="feed-list">
+                  {subRecent.slice(0, 5).map((item, idx) => (
+                    <div className="feed-row" key={`${item.id}-${idx}`}>
+                      <span className={`feed-dot ${item.status === 'failed' ? 'feed-dot--dark' : ''}`} aria-hidden="true" />
+                      <div className="feed-main">
+                        <span className="feed-title mono" title={item.url || ''}>
+                          {truncate(item.url || submissionEngineLabel(item.engine), 64)}
+                        </span>
+                        <span className="feed-meta">
+                          {submissionEngineLabel(item.engine)}
+                          {' · '}
+                          {SUBMISSION_MODE_LABELS[item.mode] || item.mode || '自动触发'}
+                          {' · '}
+                          {formatRelative(item.ts)}
+                          {item.http_status ? ` · HTTP ${item.http_status}` : ''}
+                        </span>
+                      </div>
+                      <Badge tone={item.status === 'success' ? 'ok' : 'danger'}>
+                        {SUBMISSION_STATUS_LABELS[item.status] || item.status || '未知'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <Empty compact title="暂无最近提交" description="提交文章后，最近结果会显示在这里。" />
+              )}
+            </Card>
+          </>
+        );
+      })()}
 
       <div className="dash-grid-2">
         <Card

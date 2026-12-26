@@ -1,5 +1,7 @@
-export type { Paged, RangeKey } from './types';
-/* 业务数据与统计类型（对齐 docs/CONTRACT.md 第 5 节） */
+import type { SubmissionLog, SubmissionTimeseriesPoint } from './types';
+
+export type { Paged, RangeKey, SubmissionLog } from './types';
+/* 业务数据与统计类型（对齐 docs/CONTRACT.md 第 5 节，及 SUBMISSIONS_CONTRACT 第 4.3 节） */
 
 export type KeywordIntent = 'informational' | 'commercial' | 'transactional' | 'brand';
 export type KeywordStatus = 'active' | 'paused';
@@ -189,6 +191,23 @@ export interface RecentVisit {
   referer: string;
 }
 
+export interface DashboardSubmissionEngine {
+  name: string;
+  success: number;
+  failed: number;
+}
+
+export interface DashboardSubmissions {
+  urls: number;
+  success: number;
+  failed: number;
+  success_rate: number;
+  engines: DashboardSubmissionEngine[];
+  recent: SubmissionLog[];
+  /** 可选扩展：后端若提供按天趋势则优先使用，否则由 recent 汇总 */
+  timeseries?: SubmissionTimeseriesPoint[];
+}
+
 export interface DashboardOverview {
   range: string;
   kpis: DashboardKpis;
@@ -201,6 +220,8 @@ export interface DashboardOverview {
   top_keywords: TopKeyword[];
   recent_articles: RecentArticle[];
   recent_visits: RecentVisit[];
+  /** 向后兼容：旧版后端不返回该字段 */
+  submissions?: DashboardSubmissions;
 }
 
 export interface RefererStat {

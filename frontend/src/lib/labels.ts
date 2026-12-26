@@ -67,6 +67,32 @@ export const UPDATE_MODE_LABELS: Record<string, string> = {
   unsupported: '不支持自动更新',
 };
 
+export const SUBMISSION_MODE_LABELS: Record<string, string> = {
+  auto: '自动触发',
+  manual: '手动提交',
+  scheduled: '定时补提',
+  test: '连通测试',
+};
+
+export const SUBMISSION_STATUS_LABELS: Record<string, string> = {
+  success: '成功',
+  failed: '失败',
+};
+
+export const SUBMISSION_ENGINE_NAMES: Record<string, string> = {
+  indexnow: 'IndexNow',
+  baidu_js: '百度自动推送 JS',
+  baidu_api: '百度普通收录 API',
+  bing_api: 'Bing URL Submission API',
+  google_indexing: 'Google Indexing API',
+  so360: '360 搜索主动推送',
+  custom_webhook: '自定义 Webhook',
+};
+
+export function submissionEngineLabel(id: string): string {
+  return SUBMISSION_ENGINE_NAMES[id] || id || '未知引擎';
+}
+
 export function formatDelta(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   const v = Number(value);

@@ -32,6 +32,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/articles', label: '文章管理', icon: 'article' },
       { to: '/keywords', label: '关键词库', icon: 'keyword' },
       { to: '/links', label: '跳转链接', icon: 'link' },
+      { to: '/submissions', label: '收录提交', icon: 'external' },
     ],
   },
   {

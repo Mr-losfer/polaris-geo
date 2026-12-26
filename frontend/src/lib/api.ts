@@ -11,6 +11,14 @@ import type {
   Paged,
   RangeKey,
   SiteSettings,
+  SubmissionEngineInfo,
+  SubmissionLog,
+  SubmissionLogParams,
+  SubmissionOverview,
+  SubmissionSettings,
+  SubmissionSettingsUpdate,
+  SubmissionSubmitReq,
+  EngineTestResult,
   SystemInfo,
   SystemStatus,
   UpdateApplyResult,
@@ -129,6 +137,9 @@ export const api = {
     getUpdate: () => request<UpdateSettings>('/settings/update'),
     putUpdate: (body: UpdateSettingsUpdate) =>
       request<UpdateSettings>('/settings/update', { method: 'PUT', body }),
+    getSubmissions: () => request<SubmissionSettings>('/settings/submissions'),
+    putSubmissions: (body: SubmissionSettingsUpdate) =>
+      request<SubmissionSettings>('/settings/submissions', { method: 'PUT', body }),
   },
 
   ai: {
@@ -198,6 +209,34 @@ export const api = {
   jobs: {
     get: (id: number | string) => request<Job>(`/jobs/${id}`),
   },
+
+  submissions: {
+    submit: (body: SubmissionSubmitReq) =>
+      request<{ job_id: number }>('/submissions/submit', { method: 'POST', body, timeout: 30000 }),
+    job: (id: number | string) => request<Job>(`/submissions/jobs/${id}`),
+    testEngine: (engine: string) =>
+      request<EngineTestResult>(`/submissions/engines/${encodeURIComponent(engine)}/test`, {
+        method: 'POST',
+        timeout: 45000,
+      }),
+    overview: (range: RangeKey) => request<SubmissionOverview>('/submissions/overview', { query: { range } }),
+    logs: (params: SubmissionLogParams) =>
+      request<Paged<SubmissionLog>>('/submissions/logs', { query: { ...params } }),
+  },
 };
 
-export type { Article, ArticleListItem, Keyword, LinkItem, Visit, DashboardOverview, AnalyticsSources };
+export type {
+  Article,
+  ArticleListItem,
+  Keyword,
+  LinkItem,
+  Visit,
+  DashboardOverview,
+  AnalyticsSources,
+  SubmissionEngineInfo,
+  SubmissionSettings,
+  SubmissionOverview,
+  SubmissionLog,
+  SubmissionSubmitReq,
+  EngineTestResult,
+};

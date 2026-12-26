@@ -29,6 +29,13 @@ Polaris GEO 帮你在一个自托管的控制台里完成：**用 AI 批量生�
 - 智能跳转 `/go/:slug`、`/r/:slug`：301/302、UTM 参数自动追加、过期时间、点击计数，适合文章内链与投放链接。
 - 统计面板：PV/UV/点击/AI 来源占比 KPI 与环比、按天趋势、来源与引擎占比、Top 文章 / 链接 / 关键词、访问明细与筛选。
 
+### 收录提交（多引擎对接与自动提交）
+- **免配置通道**：IndexNow（系统自动生成 32 位 key 并公开托管 `/<key>.txt`，一次通知 Bing / Yandex / Naver / Seznam / Yep 等成员）、百度自动推送 JS（公开文章页自动注入官方 `push.js`）、自动更新的 `/sitemap.xml`。
+- **Token / API Key 通道**：百度普通收录 API、Bing URL Submission API、Google Indexing API（Service Account OAuth2）、360 搜索主动推送，以及自定义 Webhook（可适配搜狗、神马、自建分发服务）。
+- **自动化**：文章发布/更新后异步提交，定时补提交失败引擎；按 URL + 引擎 + 更新时间去重，避免重复消耗配额；支持手动批量提交与单引擎连通测试。
+- **提交统计**：后台「收录提交」与统计面板展示 KPI、按引擎分布、按天趋势、提交日志（时间/URL/触发方式/状态/HTTP/消息）。
+- 合规说明：提交只是通知引擎抓取，不保证收录或排名；Google Indexing API 主要面向限时内容，普通网页请配合 sitemap 与 Search Console；AI 搜索引擎无公开 URL 提交 API，可通过 `/llms.txt` 与 `/sitemap.xml` 提升可发现性。详见 [docs/SUBMISSIONS_CONTRACT.md](docs/SUBMISSIONS_CONTRACT.md)。
+
 ### 运维与安全
 - 版本检测与一键更新：自动比对 GitHub Release，Docker 模式重建容器，二进制模式原子替换并重启，保留更新历史。
 - 密钥加密存储：AI API Key、GitHub Token 使用 AES-256-GCM 加密落库，接口只返回掩码。

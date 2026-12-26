@@ -15,6 +15,7 @@ import { SettingsAccount } from './pages/SettingsAccount';
 import { SettingsAI } from './pages/SettingsAI';
 import { SettingsSite } from './pages/SettingsSite';
 import { SettingsUpdate } from './pages/SettingsUpdate';
+import { Submissions } from './pages/Submissions';
 
 function BootScreen() {
   return (
@@ -54,6 +55,7 @@ export default function App() {
                 <Route path="/keywords" element={<Keywords />} />
                 <Route path="/links" element={<Links />} />
                 <Route path="/analytics" element={<Analytics />} />
+                <Route path="/submissions" element={<Submissions />} />
                 <Route path="/settings" element={<Navigate to="/settings/ai" replace />} />
                 <Route path="/settings/ai" element={<SettingsAI />} />
                 <Route path="/settings/site" element={<SettingsSite />} />

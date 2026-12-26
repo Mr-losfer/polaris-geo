@@ -14,6 +14,7 @@ import (
 	"github.com/Mr-losfer/polaris-geo/backend/internal/ai"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/stats"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/store"
+	"github.com/Mr-losfer/polaris-geo/backend/internal/submitter"
 )
 
 func requestScheme(r *http.Request, trustProxy bool) string {
@@ -51,6 +52,23 @@ func (s *Server) handleTJS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write([]byte(tjsContent))
+}
+
+// handleIndexNowKey 公开托管当前 IndexNow key 文件：GET /<key>.txt。
+func (s *Server) handleIndexNowKey(w http.ResponseWriter, r *http.Request) {
+	key := strings.TrimSpace(s.st.StringSetting(submitter.KeyIndexNowKey, ""))
+	if key == "" || r.URL.Path != "/"+key+".txt" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("not found"))
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(key))
 }
 
 func (s *Server) handleBlog(w http.ResponseWriter, r *http.Request) {
@@ -165,9 +183,14 @@ func (s *Server) handleBlog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	canonical := base + "/blog/" + url.PathEscape(art.Slug)
+	baiduPushJS := template.HTML("")
+	if s.st.BoolSetting(submitter.EnabledKey(submitter.EngineBaiduJS), true) {
+		baiduPushJS = template.HTML(baiduPushJSScript)
+	}
 	data := blogPageData{
 		Lang:            lang,
 		Title:           art.Title + " — " + siteName,
+		BaiduPushJS:     baiduPushJS,
 		SiteName:        siteName,
 		SiteDescription: site.SiteDescription,
 		MetaDescription: metaDesc,

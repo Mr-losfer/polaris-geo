@@ -12,6 +12,7 @@ type blogRelatedItem struct {
 
 type blogPageData struct {
 	Lang            string
+	BaiduPushJS     template.HTML
 	Title           string
 	SiteName        string
 	SiteDescription string
@@ -110,6 +111,7 @@ const blogTemplate = `<!doctype html>
 <meta name="twitter:title" content="{{.Title}}">
 <meta name="twitter:description" content="{{.MetaDescription}}">
 <script type="application/ld+json">{{.SchemaJS}}</script>
+{{if .BaiduPushJS}}{{.BaiduPushJS}}{{end}}
 <style>{{.CSS}}</style>
 </head>
 <body>
@@ -192,6 +194,14 @@ a{display:inline-block;margin-top:18px;padding:10px 20px;border-radius:8px;backg
 </body>
 </html>
 `
+
+// baiduPushJSScript 为契约第 6 节指定的百度官方自动推送 JS，仅作为常量注入，不接受用户输入。
+const baiduPushJSScript = `<script>
+(function(){var bp=document.createElement('script');var curProtocol=window.location.protocol.split(':')[0];
+if(curProtocol==='https'){bp.src='https://zz.bdstatic.com/linksubmit/push.js';}
+else{bp.src='http://push.zhanzhang.baidu.com/push.js';}
+var s=document.getElementsByTagName('script')[0];s.parentNode.insertBefore(bp,s);})();
+</script>`
 
 var (
 	blogTmpl     = template.Must(template.New("blog").Parse(blogTemplate))

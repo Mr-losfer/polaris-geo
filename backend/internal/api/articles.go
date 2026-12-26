@@ -11,6 +11,7 @@ import (
 
 	"github.com/Mr-losfer/polaris-geo/backend/internal/ai"
 	"github.com/Mr-losfer/polaris-geo/backend/internal/store"
+	"github.com/Mr-losfer/polaris-geo/backend/internal/submitter"
 )
 
 func (s *Server) handleListArticles(w http.ResponseWriter, r *http.Request) {
@@ -136,6 +137,9 @@ func (s *Server) handleUpdateArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Return article fields at top level and under "article" for compatibility.
+	if saved.Status == "published" {
+		s.triggerAutoSubmit(&saved.Article, false)
+	}
 	dto := toArticleDTO(saved)
 	raw, _ := json.Marshal(dto)
 	resp := map[string]any{}
@@ -200,6 +204,7 @@ func (s *Server) handlePublishArticle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "读取文章失败", "internal_error")
 		return
 	}
+	s.triggerAutoSubmit(&saved.Article, true)
 	writeJSON(w, http.StatusOK, map[string]any{"article": toArticleDTO(saved)})
 }
 
@@ -232,6 +237,31 @@ func (s *Server) handleUnpublishArticle(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"article": toArticleDTO(saved)})
+}
+
+// triggerAutoSubmit 在发布/更新已发布文章后异步触发自动提交，不阻塞文章主流程。
+func (s *Server) triggerAutoSubmit(a *store.Article, onPublish bool) {
+	key := submitter.KeyAutoOnUpdate
+	if onPublish {
+		key = submitter.KeyAutoOnPublish
+	}
+	if !s.st.BoolSetting(key, true) {
+		return
+	}
+	site := strings.TrimRight(strings.TrimSpace(s.st.StringSetting("site.url", "")), "/")
+	if !validSubmitURL(site) {
+		return
+	}
+	engines := submitter.ActiveSubmitEngines(s.st)
+	if len(engines) == 0 {
+		return
+	}
+	url := articleBlogURL(site, a)
+	go s.runner().Run(s.baseCtx, submitter.RunOptions{
+		Engines: engines,
+		Targets: []submitter.Target{{URL: url, ArticleID: a.ID, UpdatedAt: a.UpdatedAt}},
+		Mode:    "auto",
+	})
 }
 
 func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {

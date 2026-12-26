@@ -80,6 +80,9 @@ func (s *Service) Overview(ctx context.Context, rp *RangeParams) (*OverviewRespo
 	if resp.RecentVisits, err = s.recentVisits(ctx); err != nil {
 		return nil, err
 	}
+	if resp.Submissions, err = s.DashboardSubmissions(ctx, rp); err != nil {
+		return nil, err
+	}
 	return resp, nil
 }
 

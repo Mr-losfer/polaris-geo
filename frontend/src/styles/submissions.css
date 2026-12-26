@@ -1,0 +1,426 @@
+/* 收录提交页与 Dashboard 提交统计 */
+
+.submission-notice {
+  margin-bottom: 16px;
+}
+
+.submission-notice .alert-body p + p {
+  margin-top: 6px;
+}
+
+.submission-notice .code-inline {
+  font-size: 11.5px;
+}
+
+.submission-job-card,
+.submissions-kpis {
+  margin-bottom: 16px;
+}
+
+.submissions-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.submissions-kpis .kpi-value {
+  font-size: 28px;
+}
+
+.submission-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 22px 0 12px;
+}
+
+.submission-section-title h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.submission-section-title span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* 引擎配置卡片网格 */
+
+.submission-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+
+.submission-engine-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.submission-engine-card > .card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.submission-engine-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.submission-engine-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.submission-engine-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.submission-key-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.submission-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.submission-key-label {
+  width: 84px;
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.submission-key-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.submission-key-note {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.submission-engine-test-hint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.submission-engine-footer {
+  margin-top: auto;
+  justify-content: flex-end;
+}
+
+/* 手动提交 */
+
+.submission-source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.submission-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.submission-article-list,
+.submission-engine-checks {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.submission-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.submission-check-row:last-child {
+  border-bottom: none;
+}
+
+.submission-check-row:hover {
+  background: var(--bg-subtle);
+}
+
+.submission-check-row input[type='checkbox'] {
+  margin: 3px 0 0;
+  accent-color: var(--brand);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.submission-check-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.submission-check-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.submission-check-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.submission-check-empty {
+  padding: 14px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.submission-target-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.submission-block-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 提交记录 */
+
+.submission-logs-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.submission-logs-card .table th:first-child,
+.submission-logs-card .table td:first-child {
+  padding-left: 14px;
+}
+
+.submission-logs-card .table th:last-child,
+.submission-logs-card .table td:last-child {
+  padding-right: 14px;
+}
+
+.submission-url-cell,
+.submission-msg-cell {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.submission-url-cell {
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.submission-msg-cell {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Dashboard 提交收录统计 */
+
+.dash-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin: 24px 0 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.dash-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dash-section-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.submission-dash-empty {
+  margin-bottom: 16px;
+}
+
+.submission-dash-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.submission-dash-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.submission-dash-stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.submission-dash-stat strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.submission-dash-success {
+  color: var(--brand);
+}
+
+.sub-engine-table .sub-engine-name {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sub-engine-bar {
+  display: flex;
+  width: 100%;
+  min-width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.sub-engine-bar-ok {
+  height: 100%;
+  background: var(--brand);
+}
+
+.sub-engine-bar-fail {
+  height: 100%;
+  background: var(--ink);
+  opacity: 0.42;
+}
+
+.chart-tooltip-dot--dark {
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.feed-dot--dark {
+  background: var(--muted);
+}
+
+@media (max-width: 1100px) {
+  .submissions-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .submission-engine-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .submissions-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .submissions-kpis .kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .submissions-kpis .kpi-value {
+    font-size: 24px;
+  }
+
+  .submission-dash-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .submission-key-label {
+    width: 72px;
+  }
+
+  .submission-key-box .copy-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .submission-logs-card .pagination {
+    padding: 12px 14px;
+  }
+}
