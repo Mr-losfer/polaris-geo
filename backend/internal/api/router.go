@@ -23,12 +23,10 @@ func (s *Server) buildRouter() http.Handler {
 	r.Get("/sitemap.xml", s.handleSitemap)
 	r.Get("/robots.txt", s.handleRobots)
 	r.Get("/llms.txt", s.handleLlms)
-	// IndexNow 固定验证路径与 Bing 站长验证文件，必须在 /{key}.txt 与 404 之前注册。
+	// IndexNow 固定验证路径与 Bing 站长验证文件，必须在 /{file} 与 404 之前注册。
 	r.Get("/indexnow.txt", s.handleIndexNowFixed)
 	r.Get("/indexnow-key.txt", s.handleIndexNowFixed)
 	r.Get("/BingSiteAuth.xml", s.handleBingSiteAuth)
-	// IndexNow 域名所有权验证文件（/<key>.txt）保持兼容。
-	r.Get("/{key}.txt", s.handleIndexNowKey)
 
 	// Admin SPA entry and assets.
 	r.Get("/admin", webui.ServeIndex)
@@ -51,6 +49,10 @@ func (s *Server) buildRouter() http.Handler {
 	r.Get("/submissions", redirectToAdmin)
 	r.Get("/settings", redirectToAdmin)
 	r.Get("/settings/*", redirectToAdmin)
+
+	// 根路径单段文件：验证文件、IndexNow key、否则 404 HTML（静态路由优先由 chi 保证）。
+	r.Get("/{file}", s.handleRootFile)
+	r.Head("/{file}", s.handleRootFile)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -76,6 +78,9 @@ func (s *Server) buildRouter() http.Handler {
 
 			pr.Get("/settings/site", s.handleGetSiteSettings)
 			pr.Put("/settings/site", s.handlePutSiteSettings)
+			pr.Get("/site/verify-files", s.handleListVerifyFiles)
+			pr.Post("/site/verify-files", s.handleCreateVerifyFile)
+			pr.Delete("/site/verify-files/{name}", s.handleDeleteVerifyFile)
 			pr.Get("/settings/ai", s.handleGetAISettings)
 			pr.Put("/settings/ai", s.handlePutAISettings)
 			pr.Get("/settings/update", s.handleGetUpdateSettings)

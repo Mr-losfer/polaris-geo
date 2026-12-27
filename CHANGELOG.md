@@ -4,6 +4,19 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.6] - 2026-12-27
+
+### Added
+
+- **HTML 标签验证**：站点设置新增 `verify_meta`，粘贴 `<meta name="...-site-verification" content="...">` 后自动解析、校验并注入公开首页与文章页 `<head>`（Google / Bing / 百度 / 360 / 搜狗 / 神马 / 头条 / Yandex 等）；`GET /settings/site` 返回解析后的 `verify_metas`。
+- **验证文件上传托管**：新增 `verify_files` 表与 `/api/v1/site/verify-files`（列表 / 上传覆盖 / 删除）；上传 `BingSiteAuth.xml`、`google<code>.html`、`baidu_verify_*.html`、`sogou_verify_*.html`、`so_verify_*.txt`、`360_verify_*.html` 等后自动在根路径 `/<filename>` 原样提供（扩展名白名单 html/htm/xml/txt、单文件 ≤64KB、名称白名单）。
+- 后台「站点与品牌 → 搜索引擎验证」增加标签输入、文件上传/手动添加与已上传文件管理（复制地址、删除）。
+
+### Changed
+
+- `/BingSiteAuth.xml` 支持回退到上传的 `BingSiteAuth.xml` 文件（`site.bing_site_auth` 手动内容优先）。
+- 根路径单段文件访问统一由 `/{file}` 处理：验证文件 > IndexNow key > 404。
+
 ## [0.1.5] - 2026-12-27
 
 ### Added

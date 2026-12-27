@@ -183,7 +183,7 @@ func TestIndexNowFixedPathsAndKey(t *testing.T) {
 	if err := s.st.SetSetting("submit.indexnow_key", ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"/indexnow.txt", "/indexnow-key.txt", "/" + key + ".txt"} {
+	for _, p := range []string{"/indexnow.txt", "/indexnow-key.txt"} {
 		rec := doJSON(s, "GET", p, nil, "")
 		if rec.Code != 404 {
 			t.Errorf("%s with empty key code = %d", p, rec.Code)
@@ -191,6 +191,13 @@ func TestIndexNowFixedPathsAndKey(t *testing.T) {
 		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/plain") {
 			t.Errorf("%s empty key content-type = %q", p, ct)
 		}
+	}
+	rec = doJSON(s, "GET", "/"+key+".txt", nil, "")
+	if rec.Code != 404 {
+		t.Errorf("/<key>.txt with empty key code = %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
+		t.Errorf("/<key>.txt empty key content-type = %q", ct)
 	}
 }
 

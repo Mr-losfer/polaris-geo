@@ -107,6 +107,19 @@ export interface UpdateApplyResult {
   mode: string;
 }
 
+export interface VerifyMeta {
+  name: string;
+  content: string;
+}
+
+export interface VerifyFile {
+  name: string;
+  size: number;
+  content_type: string;
+  url: string;
+  updated_at: string;
+}
+
 export interface SiteSettings {
   site_name: string;
   site_url: string;
@@ -120,6 +133,8 @@ export interface SiteSettings {
   tracking_enabled: boolean;
   timezone: string;
   bing_site_auth?: string;
+  verify_meta?: string;
+  verify_metas?: VerifyMeta[];
 }
 
 export interface AIConfig {

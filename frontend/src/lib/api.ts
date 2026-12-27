@@ -28,6 +28,7 @@ import type {
   UpdateSettings,
   UpdateSettingsUpdate,
   User,
+  VerifyFile,
 } from './types';
 import type {
   AnalyticsSources,
@@ -140,6 +141,14 @@ export const api = {
     getSubmissions: () => request<SubmissionSettings>('/settings/submissions'),
     putSubmissions: (body: SubmissionSettingsUpdate) =>
       request<SubmissionSettings>('/settings/submissions', { method: 'PUT', body }),
+  },
+
+  siteVerifyFiles: {
+    list: () => request<{ items: VerifyFile[] }>('/site/verify-files'),
+    create: (body: { name: string; content: string }) =>
+      request<{ item: VerifyFile }>('/site/verify-files', { method: 'POST', body }),
+    remove: (name: string) =>
+      request<void>(`/site/verify-files/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   },
 
   ai: {

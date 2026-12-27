@@ -10,21 +10,24 @@ import (
 )
 
 type siteSettings struct {
-	SiteName        string `json:"site_name"`
-	SiteURL         string `json:"site_url"`
-	SiteDescription string `json:"site_description"`
-	BrandName       string `json:"brand_name"`
-	BrandAliases    string `json:"brand_aliases"`
-	DefaultCTA      string `json:"default_cta"`
-	DefaultLanguage string `json:"default_language"`
-	DefaultAuthor   string `json:"default_author"`
-	DefaultTone     string `json:"default_tone"`
-	TrackingEnabled bool   `json:"tracking_enabled"`
-	Timezone        string `json:"timezone"`
-	BingSiteAuth    string `json:"bing_site_auth"`
+	SiteName        string       `json:"site_name"`
+	SiteURL         string       `json:"site_url"`
+	SiteDescription string       `json:"site_description"`
+	BrandName       string       `json:"brand_name"`
+	BrandAliases    string       `json:"brand_aliases"`
+	DefaultCTA      string       `json:"default_cta"`
+	DefaultLanguage string       `json:"default_language"`
+	DefaultAuthor   string       `json:"default_author"`
+	DefaultTone     string       `json:"default_tone"`
+	TrackingEnabled bool         `json:"tracking_enabled"`
+	Timezone        string       `json:"timezone"`
+	BingSiteAuth    string       `json:"bing_site_auth"`
+	VerifyMeta      string       `json:"verify_meta"`
+	VerifyMetas     []VerifyMeta `json:"verify_metas"`
 }
 
 func (s *Server) loadSiteSettings() siteSettings {
+	verifyMeta := s.st.StringSetting("site.verify_meta", "")
 	return siteSettings{
 		SiteName:        s.st.StringSetting("site.name", "Polaris GEO"),
 		SiteURL:         s.st.StringSetting("site.url", ""),
@@ -38,6 +41,8 @@ func (s *Server) loadSiteSettings() siteSettings {
 		TrackingEnabled: s.st.BoolSetting("site.tracking_enabled", true),
 		Timezone:        s.st.StringSetting("site.timezone", "Asia/Shanghai"),
 		BingSiteAuth:    s.st.StringSetting("site.bing_site_auth", ""),
+		VerifyMeta:      verifyMeta,
+		VerifyMetas:     ParseVerifyMetas(verifyMeta),
 	}
 }
 
@@ -58,6 +63,7 @@ type siteSettingsUpdate struct {
 	TrackingEnabled *bool   `json:"tracking_enabled"`
 	Timezone        *string `json:"timezone"`
 	BingSiteAuth    *string `json:"bing_site_auth"`
+	VerifyMeta      *string `json:"verify_meta"`
 }
 
 func (s *Server) handlePutSiteSettings(w http.ResponseWriter, r *http.Request) {
@@ -119,6 +125,13 @@ func (s *Server) handlePutSiteSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates["site.bing_site_auth"] = *req.BingSiteAuth
+	}
+	if req.VerifyMeta != nil {
+		if len(*req.VerifyMeta) > 4096 {
+			writeError(w, http.StatusBadRequest, "站长验证标签内容不能超过 4096 字节", "invalid_verify_meta")
+			return
+		}
+		updates["site.verify_meta"] = *req.VerifyMeta
 	}
 	if err := s.st.SetSettings(updates); err != nil {
 		writeError(w, http.StatusInternalServerError, "保存站点设置失败", "internal_error")

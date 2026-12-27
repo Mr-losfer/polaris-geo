@@ -68,6 +68,7 @@ func DefaultSettings(githubRepo string) map[string]string {
 		"site.tracking_enabled": "true",
 		"site.timezone":         "Asia/Shanghai",
 		"site.bing_site_auth":   "",
+		"site.verify_meta":      "",
 
 		"ai.base_url":      "https://api.openai.com/v1",
 		"ai.api_key":       "",

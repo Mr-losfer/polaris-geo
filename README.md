@@ -161,7 +161,9 @@ cd backend && go vet ./... && go test ./...
 | `/llms.txt` | 面向大模型的站点说明与最新 50 篇已发布文章索引（Markdown 格式）。 |
 | `/go/:slug`、`/r/:slug` | 短链跳转（301/302），记录点击并追加 UTM；过期或禁用返回简洁 404 页。 |
 | `/indexnow.txt`、`/indexnow-key.txt`、`/{key}.txt` | IndexNow 域名所有权验证文件（返回当前 key 原文）。 |
-| `/BingSiteAuth.xml` | Bing 站长验证文件；在「设置 → 站点与品牌」粘贴验证 XML 后自动托管，未配置返回 404。 |
+| `/BingSiteAuth.xml` | Bing 站长验证文件；在「设置 → 站点与品牌」粘贴验证 XML 或上传该文件后自动托管，未配置返回 404。 |
+| `/<验证文件名>` | 站长验证文件托管：后台「站点与品牌 → 搜索引擎验证」上传 `google<code>.html`、`baidu_verify_*.html`、`sogou_verify_*.html`、`so_verify_*.txt`、`BingSiteAuth.xml` 等后，自动在根路径原样提供。 |
+| `<head>` 验证标签 | 后台「站点与品牌 → HTML 标签验证」粘贴 `<meta name="...-site-verification" content="...">` 后，自动注入公开首页与文章页 `<head>`。 |
 
 ## 接入第三方 AI
 

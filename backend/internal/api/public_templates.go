@@ -29,6 +29,7 @@ type blogPageData struct {
 	CTA             string
 	CTAURL          string
 	Related         []blogRelatedItem
+	VerifyMetas     []VerifyMeta
 	CurrentYear     int
 	CSS             template.CSS
 }
@@ -99,7 +100,8 @@ const blogTemplate = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
 <meta name="description" content="{{.MetaDescription}}">
-<link rel="canonical" href="{{.Canonical}}">
+{{range .VerifyMetas}}<meta name="{{.Name}}" content="{{.Content}}">
+{{end}}<link rel="canonical" href="{{.Canonical}}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="{{.Title}}">
 <meta property="og:description" content="{{.MetaDescription}}">
@@ -222,6 +224,7 @@ type homePageData struct {
 	LLMsURL         string
 	SchemaJS        template.JS
 	Articles        []homeArticleItem
+	VerifyMetas     []VerifyMeta
 	CurrentYear     int
 	TrackingEnabled bool
 	CSS             template.CSS
@@ -283,7 +286,8 @@ const homeTemplate = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
 <meta name="description" content="{{.MetaDescription}}">
-<link rel="canonical" href="{{.Canonical}}">
+{{range .VerifyMetas}}<meta name="{{.Name}}" content="{{.Content}}">
+{{end}}<link rel="canonical" href="{{.Canonical}}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{.Title}}">
 <meta property="og:description" content="{{.MetaDescription}}">

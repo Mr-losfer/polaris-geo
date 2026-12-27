@@ -125,6 +125,15 @@ var migrationStatements = []string{
 		response_json TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	)`,
+	`CREATE TABLE IF NOT EXISTS verify_files (
+		name TEXT PRIMARY KEY,
+		content BLOB NOT NULL,
+		content_type TEXT NOT NULL,
+		size INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
+
 	`CREATE INDEX IF NOT EXISTS idx_submission_logs_created_at ON submission_logs(created_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_submission_logs_engine_ts ON submission_logs(engine, created_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_submission_logs_url_engine ON submission_logs(url, engine, created_at)`,

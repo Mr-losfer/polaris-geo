@@ -54,23 +54,6 @@ func (s *Server) handleTJS(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(tjsContent))
 }
 
-// handleIndexNowKey 公开托管当前 IndexNow key 文件：GET /<key>.txt。
-func (s *Server) handleIndexNowKey(w http.ResponseWriter, r *http.Request) {
-	key := strings.TrimSpace(s.st.StringSetting(submitter.KeyIndexNowKey, ""))
-	if key == "" || r.URL.Path != "/"+key+".txt" {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte("not found"))
-		return
-	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(key))
-}
-
 // handleIndexNowFixed 公开托管固定路径 IndexNow 验证文件：GET /indexnow.txt 与 /indexnow-key.txt。
 func (s *Server) handleIndexNowFixed(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimSpace(s.st.StringSetting(submitter.KeyIndexNowKey, ""))
@@ -89,20 +72,28 @@ func (s *Server) handleIndexNowFixed(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleBingSiteAuth 托管 Bing 站长验证文件：GET /BingSiteAuth.xml。
+// 设置项 site.bing_site_auth 优先，其次回退到已上传的 BingSiteAuth.xml 验证文件。
 func (s *Server) handleBingSiteAuth(w http.ResponseWriter, r *http.Request) {
 	content := s.st.StringSetting("site.bing_site_auth", "")
-	if strings.TrimSpace(content) == "" {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte("not found"))
+	if strings.TrimSpace(content) != "" {
+		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(content))
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(content))
+	if f, err := s.st.GetVerifyFile("BingSiteAuth.xml"); err == nil {
+		w.Header().Set("Content-Type", f.ContentType)
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(f.Content)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write([]byte("not found"))
 }
 
 const defaultHomeDescription = "面向 GEO 与 SEO 的内容增长平台：以结构化、可验证的内容，让搜索引擎与 AI 更准确地理解你的品牌。"
@@ -223,6 +214,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		LLMsURL:         base + "/llms.txt",
 		SchemaJS:        template.JS(schemaBytes),
 		Articles:        items,
+		VerifyMetas:     site.VerifyMetas,
 		CurrentYear:     time.Now().In(loc).Year(),
 		TrackingEnabled: site.TrackingEnabled,
 		CSS:             template.CSS(homeCSS),
@@ -370,6 +362,7 @@ func (s *Server) handleBlog(w http.ResponseWriter, r *http.Request) {
 		CTA:             cta,
 		CTAURL:          ctaURL,
 		Related:         related,
+		VerifyMetas:     site.VerifyMetas,
 		CurrentYear:     time.Now().In(loc).Year(),
 		CSS:             template.CSS(blogCSS),
 	}

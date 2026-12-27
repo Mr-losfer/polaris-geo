@@ -107,11 +107,23 @@ Polaris GEO 的全部 HTTP 接口说明。字段定义、行为与错误约定�
   "default_tone": "专业、克制、可验证",
   "tracking_enabled": true,
   "timezone": "",
-  "bing_site_auth": ""
+  "bing_site_auth": "",
+  "verify_meta": "",
+  "verify_metas": [ { "name": "google-site-verification", "content": "xxxx" } ]
 }
 ```
 
-PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="Polaris GEO"`、`site_url=""`、`default_language="zh-CN"`、`brand_aliases=""`、`default_tone="专业、克制、可验证"`、`tracking_enabled=true`、`bing_site_auth=""`（长度上限 8192 字节；填写后在 `/BingSiteAuth.xml` 原样输出）。
+PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="Polaris GEO"`、`site_url=""`、`default_language="zh-CN"`、`brand_aliases=""`、`default_tone="专业、克制、可验证"`、`tracking_enabled=true`、`bing_site_auth=""`（长度上限 8192 字节；填写后在 `/BingSiteAuth.xml` 原样输出）、`verify_meta=""`（≤4096 字节，原始 `<meta>` 标签文本；`verify_metas` 为只读解析结果，自动注入首页与文章页 `<head>`）。
+
+### 站长验证文件（v0.1.6）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/site/verify-files` | 列出已上传验证文件：`{items:[{name,size,content_type,url,updated_at}]}` |
+| POST | `/api/v1/site/verify-files` | 上传/覆盖：`{name, content}`；扩展名仅 html/htm/xml/txt，单文件 ≤ 65536 字节；新建 201，覆盖 200 |
+| DELETE | `/api/v1/site/verify-files/{name}` | 删除，204；不存在 404 |
+
+上传后文件在根路径 `/<name>` 原样提供（`text/html` / `application/xml` / `text/plain`）。
 `site_url` 用于生成 canonical、sitemap、llms.txt 的绝对链接，上线前务必填写正确。
 
 ### AI 配置 GET /settings/ai
@@ -572,7 +584,8 @@ data: {"type":"error","message":"上游模型返回 401：API Key 无效"}
 | `/` | 公开首页（服务端渲染，HTML）：站点名/描述、canonical、OG/Twitter、JSON-LD（WebSite + Organization + WebPage）、四项能力、最新 12 篇已发布文章、页脚资源链接；`site.tracking_enabled=true` 时注入 `/t.js` |
 | `/admin`、`/admin/*` | 管理后台 SPA 入口（`/admin/login` 等）；旧路径 `/login`、`/articles`、`/settings` 等 301 到 `/admin` 前缀 |
 | `/indexnow.txt`、`/indexnow-key.txt`、`/{key}.txt` | IndexNow 域名所有权验证文件，返回当前 key 原文（`text/plain`）；key 为空时 404 |
-| `/BingSiteAuth.xml` | Bing 站长验证文件：配置 `bing_site_auth` 后输出 XML 原文（`application/xml`），未配置 404 |
+| `/BingSiteAuth.xml` | Bing 站长验证文件：优先 `bing_site_auth`，其次已上传的 `BingSiteAuth.xml`（`application/xml`），都没有则 404 |
+| `/<验证文件名>` | 已上传的站长验证文件原样输出；未命中时若为 `{indexnow_key}.txt` 返回 IndexNow key，否则 404 |
 | 其他未知路径 | 404 简洁中文页（`noindex, nofollow`），不再回退 `index.html` |
 
 ## 11. curl 实战示例
