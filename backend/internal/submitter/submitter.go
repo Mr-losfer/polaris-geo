@@ -34,7 +34,7 @@ const (
 	ModeAPIKey     = "api_key"
 
 	DefaultIndexNowEndpoint = "https://api.indexnow.org/indexnow"
-	DefaultBaiduEndpoint    = "https://data.zz.baidu.com/urls"
+	DefaultBaiduEndpoint    = "http://data.zz.baidu.com/urls"
 	DefaultBingEndpoint     = "https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlBatch"
 	DefaultGoogleTokenURI   = "https://oauth2.googleapis.com/token"
 	DefaultGooglePublishURL = "https://indexing.googleapis.com/v3/urlNotifications:publish"
@@ -67,7 +67,7 @@ type EngineConfig struct {
 	IndexNowEndpoint string // 可覆盖（测试或私有实例），默认 https://api.indexnow.org/indexnow
 
 	BaiduToken    string
-	BaiduEndpoint string // 可覆盖，默认 https://data.zz.baidu.com/urls
+	BaiduEndpoint string // 可覆盖，默认 http://data.zz.baidu.com/urls（官方为 HTTP）
 
 	BingAPIKey   string
 	BingEndpoint string // 可覆盖，默认 https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlBatch
@@ -130,7 +130,7 @@ var catalog = []catalogItem{
 	},
 	{
 		ID: EngineBaiduAPI, Name: "百度普通收录 API", Mode: ModeAPIKey,
-		Hint: "在百度搜索资源平台获取 token；text/plain 每行一个 URL，单批最多 2000 条，仅通知抓取。",
+		Hint: "在百度搜索资源平台获取 token；text/plain 每行一个 URL，单批最多 2000 条，仅通知抓取。百度官方接口为 HTTP，不接受 HTTPS 证书校验的二级域名。",
 	},
 	{
 		ID: EngineBingAPI, Name: "Bing URL Submission API", Mode: ModeAPIKey,

@@ -130,6 +130,22 @@ func (indexNowEngine) Submit(ctx context.Context, cfg EngineConfig, urls []strin
 // 2. 百度普通收录 API（text/plain，每行一个 URL）
 // ---------------------------------------------------------------------------
 
+// normalizeBaiduEndpoint forces the official Baidu endpoint to plain HTTP.
+// Baidu serves data.zz.baidu.com behind shifen hosts whose TLS certificate only
+// covers *.baidu.com (one level), so verifying https://data.zz.baidu.com always
+// fails with x509 hostname mismatch. The official API itself is plain HTTP.
+func normalizeBaiduEndpoint(endpoint string) string {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return endpoint
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "data.zz.baidu.com" || strings.HasSuffix(host, ".zz.baidu.com") {
+		u.Scheme = "http"
+	}
+	return u.String()
+}
+
 type baiduAPIEngine struct{}
 
 func (baiduAPIEngine) ID() string { return EngineBaiduAPI }
@@ -147,14 +163,28 @@ func (baiduAPIEngine) Submit(ctx context.Context, cfg EngineConfig, urls []strin
 	if endpoint == "" {
 		endpoint = DefaultBaiduEndpoint
 	}
+	endpoint = normalizeBaiduEndpoint(endpoint)
 	u, err := url.Parse(endpoint)
 	if err != nil || !validHTTPURL(endpoint) {
 		return Result{}, errors.New("百度收录 API endpoint 无效")
 	}
-	q := u.Query()
-	q.Set("site", base)
-	q.Set("token", token)
-	u.RawQuery = q.Encode()
+	// Baidu does NOT URL-decode query params: site=https%3A%2F%2F... is rejected
+	// with "site init fail". Keep site raw and only allow URL-safe tokens.
+	if strings.ContainsAny(base, "?&# \t\r\n") {
+		return Result{}, errors.New("站点 URL 含非法字符，无法提交到百度")
+	}
+	for i := 0; i < len(token); i++ {
+		c := token[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') {
+			return Result{}, errors.New("百度 token 含非法字符，请检查是否复制完整")
+		}
+	}
+	raw := u.RawQuery
+	if raw != "" {
+		raw += "&"
+	}
+	raw += "site=" + base + "&token=" + token
+	u.RawQuery = raw
 
 	req, err := newRequest(ctx, http.MethodPost, u.String(), []byte(strings.Join(urls, "\n")))
 	if err != nil {
@@ -163,7 +193,11 @@ func (baiduAPIEngine) Submit(ctx context.Context, cfg EngineConfig, urls []strin
 	req.Header.Set("Content-Type", "text/plain; charset=utf-8")
 	status, respBody, err := doRequest(ctx, cfg, req)
 	if err != nil {
-		return Result{}, fmt.Errorf("百度收录 API 提交失败：%s", sanitizeText(err.Error(), cfg, maxErrorBodyRunes))
+		msg := sanitizeText(err.Error(), cfg, maxErrorBodyRunes)
+		if strings.Contains(msg, "x509:") {
+			msg += "（证书校验失败：百度官方接口请使用 http://data.zz.baidu.com/urls）"
+		}
+		return Result{}, fmt.Errorf("百度收录 API 提交失败：%s", msg)
 	}
 	respJSON := sanitizeText(respBody, cfg, maxResponseRunes)
 	var parsed struct {

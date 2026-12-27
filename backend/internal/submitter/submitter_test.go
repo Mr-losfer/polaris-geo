@@ -79,13 +79,14 @@ func TestIndexNowPayload(t *testing.T) {
 
 func TestBaiduAPIPayloadAndError(t *testing.T) {
 	const token = "baidu-secret-token-999"
-	var gotBody, gotCT, gotSite, gotToken string
+	var gotBody, gotCT, gotSite, gotToken, gotRawQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		gotBody = string(b)
 		gotCT = r.Header.Get("Content-Type")
 		gotSite = r.URL.Query().Get("site")
 		gotToken = r.URL.Query().Get("token")
+		gotRawQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":2,"remain":100,"error":0,"message":"ok","not_same_site":["https://example.com/blog/b"]}`))
 	}))
@@ -100,6 +101,10 @@ func TestBaiduAPIPayloadAndError(t *testing.T) {
 	}
 	if gotSite != "https://example.com" || gotToken != token {
 		t.Errorf("query site/token=%q/%q", gotSite, gotToken)
+	}
+	// Baidu rejects URL-encoded site values, so the raw query must keep it literal.
+	if !strings.Contains(gotRawQuery, "site=https://example.com") || strings.Contains(gotRawQuery, "%3A") {
+		t.Errorf("raw query must keep site unescaped, got %q", gotRawQuery)
 	}
 	if gotCT != "text/plain; charset=utf-8" || gotBody != strings.Join(urls, "\n") {
 		t.Errorf("ct=%q body=%q", gotCT, gotBody)
@@ -493,5 +498,41 @@ func TestSanitizeText(t *testing.T) {
 	out := sanitizeText(in, cfg, 300)
 	if strings.Contains(out, "tok+en%2B1") || strings.Contains(out, "tok en+1") {
 		t.Errorf("secret leaked: %q", out)
+	}
+}
+
+func TestNormalizeBaiduEndpoint(t *testing.T) {
+	cases := map[string]string{
+		"https://data.zz.baidu.com/urls":      "http://data.zz.baidu.com/urls",
+		"https://data.zz.baidu.com/urls?x=1":  "http://data.zz.baidu.com/urls?x=1",
+		"http://data.zz.baidu.com/urls":       "http://data.zz.baidu.com/urls",
+		"https://example.com/baidu-submit":    "https://example.com/baidu-submit",
+		"https://evil-zz.baidu.com.example/x": "https://evil-zz.baidu.com.example/x",
+	}
+	for in, want := range cases {
+		if got := normalizeBaiduEndpoint(in); got != want {
+			t.Errorf("normalizeBaiduEndpoint(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if DefaultBaiduEndpoint != "http://data.zz.baidu.com/urls" {
+		t.Errorf("DefaultBaiduEndpoint = %q, want http scheme", DefaultBaiduEndpoint)
+	}
+}
+
+func TestBaiduRejectsUnsafeSiteAndToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("server must not be called for invalid input")
+		_, _ = w.Write([]byte(`{"success":1}`))
+	}))
+	defer srv.Close()
+	if _, err := Submit(context.Background(), EngineBaiduAPI, EngineConfig{
+		SiteURL: "https://example.com/?x=1", BaiduToken: "abc123", BaiduEndpoint: srv.URL,
+	}, []string{"https://example.com/a"}); err == nil {
+		t.Error("expected error for site URL containing query chars")
+	}
+	if _, err := Submit(context.Background(), EngineBaiduAPI, EngineConfig{
+		SiteURL: "https://example.com", BaiduToken: "bad token&x=1", BaiduEndpoint: srv.URL,
+	}, []string{"https://example.com/a"}); err == nil {
+		t.Error("expected error for token with unsafe chars")
 	}
 }

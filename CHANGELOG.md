@@ -4,6 +4,15 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.7] - 2026-12-27
+
+### Fixed
+
+- **百度普通收录 API 推送失败**：
+  - 默认端点改为官方 HTTP 地址 `http://data.zz.baidu.com/urls`（`data.zz.baidu.com` 的 HTTPS 证书只覆盖 `*.baidu.com` 一级子域，Go 严格校验必然报 `x509: certificate is valid for ...`）；已保存的 `https://data.zz.baidu.com/urls` 会自动降级为 HTTP。
+  - 查询串改为手工拼接：百度不解析 URL 编码后的 `site` 参数，之前的 `site=https%3A%2F%2F...` 会被拒绝为 `400 site init fail`；现在 `site`、`token` 原样传递，并对站点 URL 与 token 做安全字符校验。
+  - 证书类错误追加可操作的中文提示。
+
 ## [0.1.6] - 2026-12-27
 
 ### Added

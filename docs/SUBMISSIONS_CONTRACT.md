@@ -10,7 +10,7 @@
      - `indexnow`：系统自动生成 32 位十六进制 key，持久化在 settings，并由本服务公开托管 `GET /<key>.txt`（内容为 key 本身，text/plain）。提交时向 `https://api.indexnow.org/indexnow` POST JSON `{host, key, keyLocation, urlList}`，一次覆盖 Bing / Yandex / Naver / Seznam / Yep / Amazon 等 IndexNow 成员。keyLocation = `<site_url>/<key>.txt`。
      - `baidu_js`：无需 token。公开文章页 `/blog/:slug` 注入百度官方自动推送 JS（`https://zz.bdstatic.com/linksubmit/push.js`），由百度蜘蛛访问时自动推送；该方式为页面端行为，后端不伪造提交成功计数。
   2. **Token / API Key 模式**：用户在后台填写后启用，后端自动提交。
-     - `baidu_api`：`POST https://data.zz.baidu.com/urls?site=<site>&token=<token>`，`Content-Type: text/plain`，URL 每行一条，单批最多 2000；解析 `success`、`remain`、`error`/`message`。
+     - `baidu_api`：`POST http://data.zz.baidu.com/urls?site=<site>&token=<token>`（**必须 HTTP**：该域名证书仅覆盖 `*.baidu.com` 一级子域，HTTPS 会 x509 校验失败；且 `site` 与 `token` 须**原样拼入查询串、不能 URL 编码**，百度不解析编码后的 site，会返回 `400 site init fail`），`Content-Type: text/plain`，URL 每行一条，单批最多 2000；解析 `success`、`remain`、`error`/`message`。
      - `bing_api`：`POST https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlBatch?apikey=<key>`，JSON `{siteUrl, urlList}`，单批最多 500，成功返回 HTTP 200 `{"d":null}`。
      - `google_indexing`：填写 Google Service Account JSON（加密存储），后端自实现 OAuth2 JWT（RS256，scope `https://www.googleapis.com/auth/indexing`）换取 access token，逐条 `POST https://indexing.googleapis.com/v3/urlNotifications:publish`，body `{url, type:"URL_UPDATED"}`。**UI 必须注明 Google 官方限制：Indexing API 主要面向 JobPosting / BroadcastEvent 等限时内容，普通网页建议同时使用 sitemap.xml 与 Search Console。**
      - `so360`：`POST https://data.360.cn/api/submit?site=<site>&token=<token>`，`text/plain` 每行一个 URL；允许自定义 `endpoint` 覆盖。文档注明接口以 360 站长平台当前说明为准。
