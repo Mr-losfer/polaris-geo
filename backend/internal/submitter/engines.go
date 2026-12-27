@@ -19,6 +19,23 @@ import (
 	"time"
 )
 
+const (
+	bingAuthGuide  = "Bing Webmaster API Key 无效或无权限：请在 Bing Webmaster Tools → Settings → API access 重新生成 API key，并确认站点已验证；也可改用免配置的 IndexNow。"
+	baiduAuthGuide = "百度 token 与站点不匹配：请确认该 token 属于已验证站点，且「站点与品牌」中的站点 URL 与百度搜索资源平台验证的站点一致。"
+)
+
+// bingAuthFailure 判断 Bing 响应是否属于 API Key 无效/无权限（HTTP 401/403 或响应体错误码）。
+func bingAuthFailure(status int, respBody string) bool {
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return true
+	}
+	if strings.Contains(strings.ToLower(respBody), "notauthorized") {
+		return true
+	}
+	compact := strings.NewReplacer(" ", "", "\t", "", "\r", "", "\n", "").Replace(respBody)
+	return strings.Contains(compact, `"ErrorCode":14`) || strings.Contains(compact, `"ErrorCode":"14"`)
+}
+
 func doRequest(ctx context.Context, cfg EngineConfig, req *http.Request) (int, string, error) {
 	resp, err := cfg.client().Do(req.WithContext(ctx))
 	if err != nil {
@@ -80,7 +97,7 @@ func (indexNowEngine) Submit(ctx context.Context, cfg EngineConfig, urls []strin
 	}{
 		Host:        host,
 		Key:         key,
-		KeyLocation: base + "/" + key + ".txt",
+		KeyLocation: base + "/indexnow.txt",
 		URLList:     urls,
 	}
 	body, err := json.Marshal(payload)
@@ -166,6 +183,9 @@ func (baiduAPIEngine) Submit(ctx context.Context, cfg EngineConfig, urls []strin
 	}
 
 	if status < 200 || status >= 300 {
+		if status == http.StatusUnauthorized {
+			return Result{HTTPStatus: status, Message: baiduAuthGuide, ResponseJSON: respJSON}, errors.New(baiduAuthGuide)
+		}
 		fallback := "百度收录 API 提交失败"
 		if upstreamMsg != "" {
 			fallback += "：" + upstreamMsg
@@ -257,11 +277,10 @@ func (bingAPIEngine) Submit(ctx context.Context, cfg EngineConfig, urls []string
 		return Result{}, fmt.Errorf("Bing API 提交失败：%s", sanitizeText(err.Error(), cfg, maxErrorBodyRunes))
 	}
 	respJSON := sanitizeText(respBody, cfg, maxResponseRunes)
-	switch status {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		msg := "Bing API Key 无效或无权限，请检查 Bing Webmaster Tools 配置"
-		return Result{HTTPStatus: status, Message: msg, ResponseJSON: respJSON}, errors.New(msg)
-	case http.StatusTooManyRequests:
+	if bingAuthFailure(status, respBody) {
+		return Result{HTTPStatus: status, Message: bingAuthGuide, ResponseJSON: respJSON}, errors.New(bingAuthGuide)
+	}
+	if status == http.StatusTooManyRequests {
 		msg := "Bing 提交频率超限（429），请稍后重试"
 		return Result{HTTPStatus: status, Message: msg, ResponseJSON: respJSON}, errors.New(msg)
 	}

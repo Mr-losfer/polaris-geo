@@ -119,6 +119,7 @@ export interface SiteSettings {
   default_tone: string;
   tracking_enabled: boolean;
   timezone: string;
+  bing_site_auth?: string;
 }
 
 export interface AIConfig {

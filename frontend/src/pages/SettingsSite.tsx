@@ -102,6 +102,7 @@ export function SettingsSite() {
         default_author: form.default_author.trim(),
         default_tone: form.default_tone.trim(),
         timezone: form.timezone || 'Asia/Shanghai',
+        bing_site_auth: form.bing_site_auth ?? '',
       };
       await api.settings.putSite(payload);
       toast.success('站点设置已保存');
@@ -287,6 +288,26 @@ export function SettingsSite() {
               />
             </Field>
           </div>
+        </Card>
+
+        <Card title="搜索引擎验证" subtitle="用于托管 Bing Webmaster Tools 的站长验证文件">
+          <Field
+            label="Bing 站长验证 XML（BingSiteAuth.xml）"
+            htmlFor="site-bing-auth"
+            hint="从 Bing Webmaster Tools 获取的验证文件内容原文粘贴于此，保存后自动托管在 /BingSiteAuth.xml；留空则关闭。"
+          >
+            <textarea
+              id="site-bing-auth"
+              className="textarea textarea--mono"
+              rows={6}
+              value={form.bing_site_auth ?? ''}
+              onChange={(e) => update('bing_site_auth', e.target.value)}
+              placeholder="粘贴 BingSiteAuth.xml 的完整内容"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </Field>
         </Card>
 
         <Card title="访问追踪" subtitle="控制公开文章页的访问统计">

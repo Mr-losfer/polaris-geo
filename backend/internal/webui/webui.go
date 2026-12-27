@@ -56,9 +56,55 @@ func contentTypeFor(p string) string {
 	return "application/octet-stream"
 }
 
+func embeddedDist() (fs.FS, error) {
+	return fs.Sub(distFS, "dist")
+}
+
+// IsAsset reports whether p matches an actual embedded static file (not a directory).
+// index.html itself is excluded so unknown paths are not silently served the SPA shell.
+func IsAsset(p string) bool {
+	sub, err := embeddedDist()
+	if err != nil {
+		return false
+	}
+	clean := strings.TrimPrefix(path.Clean("/"+p), "/")
+	if clean == "" || clean == "." || clean == "index.html" {
+		return false
+	}
+	info, err := fs.Stat(sub, clean)
+	return err == nil && !info.IsDir()
+}
+
+// ServeIndex writes the embedded index.html (SPA entry) with no-cache headers.
+func ServeIndex(w http.ResponseWriter, r *http.Request) {
+	sub, err := embeddedDist()
+	if err != nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write([]byte(buildHint))
+		}
+		return
+	}
+	indexData, indexErr := fs.ReadFile(sub, "index.html")
+	if indexErr != nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write([]byte(buildHint))
+		}
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(indexData))
+}
+
 // Handler returns the static/SPA handler for embedded frontend assets.
 func Handler() http.Handler {
-	sub, err := fs.Sub(distFS, "dist")
+	sub, err := embeddedDist()
 	if err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")

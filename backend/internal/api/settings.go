@@ -21,6 +21,7 @@ type siteSettings struct {
 	DefaultTone     string `json:"default_tone"`
 	TrackingEnabled bool   `json:"tracking_enabled"`
 	Timezone        string `json:"timezone"`
+	BingSiteAuth    string `json:"bing_site_auth"`
 }
 
 func (s *Server) loadSiteSettings() siteSettings {
@@ -36,6 +37,7 @@ func (s *Server) loadSiteSettings() siteSettings {
 		DefaultTone:     s.st.StringSetting("site.default_tone", "专业、克制、可验证"),
 		TrackingEnabled: s.st.BoolSetting("site.tracking_enabled", true),
 		Timezone:        s.st.StringSetting("site.timezone", "Asia/Shanghai"),
+		BingSiteAuth:    s.st.StringSetting("site.bing_site_auth", ""),
 	}
 }
 
@@ -55,6 +57,7 @@ type siteSettingsUpdate struct {
 	DefaultTone     *string `json:"default_tone"`
 	TrackingEnabled *bool   `json:"tracking_enabled"`
 	Timezone        *string `json:"timezone"`
+	BingSiteAuth    *string `json:"bing_site_auth"`
 }
 
 func (s *Server) handlePutSiteSettings(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +112,13 @@ func (s *Server) handlePutSiteSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updates["site.timezone"] = tz
+	}
+	if req.BingSiteAuth != nil {
+		if len(*req.BingSiteAuth) > 8192 {
+			writeError(w, http.StatusBadRequest, "Bing 站长验证 XML 内容不能超过 8192 字节", "invalid_bing_site_auth")
+			return
+		}
+		updates["site.bing_site_auth"] = *req.BingSiteAuth
 	}
 	if err := s.st.SetSettings(updates); err != nil {
 		writeError(w, http.StatusInternalServerError, "保存站点设置失败", "internal_error")

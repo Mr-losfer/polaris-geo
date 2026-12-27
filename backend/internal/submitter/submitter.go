@@ -122,7 +122,7 @@ type catalogItem struct {
 var catalog = []catalogItem{
 	{
 		ID: EngineIndexNow, Name: "IndexNow（Bing / Yandex / Naver 等）", Mode: ModeZeroConfig, Default: true,
-		Hint: "免配置，系统自动生成 32 位 key 并由本站公开托管 /<key>.txt；一次提交通知 IndexNow 成员引擎抓取，不保证收录。",
+		Hint: "免配置，系统自动生成 32 位 key 并由本站公开托管 /indexnow.txt（同时兼容 /<key>.txt）；一次提交通知 IndexNow 成员引擎抓取，不保证收录。",
 	},
 	{
 		ID: EngineBaiduJS, Name: "百度自动推送 JS（页面端）", Mode: ModeZeroConfig, Default: true,

@@ -8,7 +8,7 @@
 
 核心能力：AI 生成 GEO 文章（GEO 方法论内置提示词 + JSON-LD）→ 关键词库与批量生成 → 发布为服务端渲染的 SEO 公开页、`sitemap.xml`、`robots.txt`、`llms.txt` → 自托管 `/t.js` 追踪 PV/UV/来源/AI 引擎 → 统计面板与 `/go/:slug` 智能跳转 → GitHub Release 版本检测与一键更新。
 
-- 当前版本：`v0.1.0`（见 `CHANGELOG.md`）。
+- 当前版本：`v0.1.5`（见 `CHANGELOG.md`）。
 - 仓库：`Mr-losfer/polaris-geo`；镜像：`ghcr.io/mr-losfer/polaris-geo`。
 
 ## 2. 技术栈与目录职责
@@ -24,11 +24,11 @@
 | `backend/internal/stats` | Go | 统计聚合、环比、时间序列补零 |
 | `backend/internal/submitter` | Go | 第三方引擎收录提交（IndexNow、百度、Bing、Google、360、自定义 Webhook）与去重、日志 |
 | `backend/internal/updater` | Go | GitHub Release 检查、semver 比较、Docker/二进制更新、历史 |
-| `backend/internal/api` | Go + chi | `/api/v1/*` 路由与 handler、认证/限流/CORS 中间件、`/go/:slug`、`/r/:slug`、`/api/v1/track` |
-| `backend/internal/webui` | Go | `//go:embed all:dist` 嵌入前端；静态资源 + SPA fallback；SSR 公开页（`/blog/:slug`、`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/t.js`） |
+| `backend/internal/api` | Go + chi | `/api/v1/*` 路由与 handler、认证/限流/CORS 中间件、公开首页 `/`（SSR）、`/blog/:slug`、`/go/:slug`、`/r/:slug`、`/t.js`、`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/indexnow.txt`、`/BingSiteAuth.xml` |
+| `backend/internal/webui` | Go | `//go:embed all:dist` 嵌入前端；静态资源（`/assets/*`）与 `/admin` SPA 入口；未知路径不再回退 index.html |
 | `backend/internal/webui/dist` | 构建产物 | 前端输出目录；仓库只保留 `.gitkeep`（`.gitignore` 忽略其余内容） |
-| `frontend/` | React 18 + TypeScript + Vite 5 + react-router-dom v6 | 管理后台 SPA；**手写 CSS 变量设计系统 + 自绘 SVG 图表**，不引 UI 库/图表库 |
-| `docs/` | Markdown | `CONTRACT.md`（总基准）、`SUBMISSIONS_CONTRACT.md`（收录提交增量契约）、`ARCHITECTURE.md`、`API.md`、`DESIGN.md`、`DEPLOY.md` |
+| `frontend/` | React 18 + TypeScript + Vite 5 + react-router-dom v6 | 管理后台 SPA（`BrowserRouter basename="/admin"`）；**手写 CSS 变量设计系统 + 自绘 SVG 图表**，不引 UI 库/图表库 |
+| `docs/` | Markdown | `CONTRACT.md`（总基准）、`SUBMISSIONS_CONTRACT.md`（收录提交增量契约）、`PUBLIC_SITE_CONTRACT.md`（公开首页与 `/admin` 增量契约）、`ARCHITECTURE.md`、`API.md`、`DESIGN.md`、`DEPLOY.md` |
 | `scripts/` | Bash | `dev.sh`、`build.sh`、`release.sh` |
 | `.github/workflows/` | GitHub Actions | `ci.yml`、`release.yml`、`docker.yml` |
 | 根目录 | — | `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.env.example`、`Makefile`、`README.md`、`AGENTS.md`、`CHANGELOG.md`、`LICENSE` |
@@ -38,8 +38,8 @@
 ## 3. 架构与请求流
 
 ```
-浏览器 ──┬─ 管理后台 SPA（内嵌 index.html）──→ /api/v1/*  ──→ api(chi 中间件) ──→ store / ai / stats / updater
-         ├─ 公开页 /blog/:slug (SSR, html/template) ──→ webui ──→ store
+浏览器 ──┬─ 公开首页 / 与文章页 /blog/:slug (SSR, html/template) ──→ api ──→ store
+         ├─ 管理后台 SPA /admin/*（内嵌 index.html）──→ /api/v1/*  ──→ api(chi 中间件) ──→ store / ai / stats / updater
          ├─ 追踪 /t.js + POST /api/v1/track ──→ api ──→ tracker ──→ store(visits)
          └─ 跳转 /go/:slug, /r/:slug ──→ api ──→ store(links, visits) ──→ 302
 
@@ -144,7 +144,7 @@ cd frontend && npm run build
 新增前端的检查点：
 
 - 在 `api.ts` 补类型与请求函数，不在组件里裸写 `fetch`。
-- 所有页面具备加载态、空态、错误态；401 自动跳转 `/login`；未初始化跳初始化流程。
+- 所有页面具备加载态、空态、错误态；后台在 `/admin` 前缀下（`BrowserRouter basename="/admin"`），401 自动跳转 `/admin/login`；未初始化跳初始化流程。
 - 只使用设计 token；表格在移动端可用；不使用 `html` 危险注入（Markdown 预览需安全渲染）。
 - 新增页面同步更新契约第 8 节、`docs/DESIGN.md` 与 `README.md` 功能说明（如适用）。
 
@@ -255,7 +255,7 @@ cd frontend && npm run build
 - **ldflags 变量在 `main` 包**：构建注入 `-X main.version -X main.commit -X main.buildTime`；本地 `go run` 未注入时版本显示 `dev`，属正常。`polaris version` 与 `/api/v1/system/info` 都应反映注入值。
 - **Semver 与 tag**：版本比较去掉 `v` 前缀；Release 资产名含 `v`（`polaris_v0.1.0_linux_amd64.tar.gz`），updater 选择资产时与工作流命名保持一致；镜像 tag 为 `:v0.1.0` 与 `:latest`。
 - **SSE 与反向代理**：流式接口需要代理关闭缓冲（Nginx `proxy_buffering off`、Caddy `flush_interval -1`），否则前端拿不到增量；前端必须用 `fetch` + `ReadableStream` 携带 `Authorization`，不能直接用 `EventSource`（无法带自定义头）。
-- **`/t.js` 与公开页路由顺序**：`/t.js`、`/blog/:slug`、`/sitemap.xml` 等必须在 SPA fallback 之前注册，否则会被 `index.html` 吞掉。`/api/v1/track` 需在认证组之外注册。
+- **公开路由顺序**：`/t.js`、`/blog/:slug`、`/`、`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/indexnow.txt`、`/BingSiteAuth.xml`、`/go/:slug`、`/r/:slug` 必须在 `/admin` SPA 与 404 兜底之前注册；旧后台路径（`/login`、`/articles` 等）301 到 `/admin` 前缀；未知路径返回 404，不再回退 `index.html`。`/api/v1/track` 需在认证组之外注册。
 - **前端构建体积**：不引重型依赖；首屏目标 `< 300KB gzip`；图表用自绘 SVG。
 - **时间与统计**：数据库存 Unix 秒，API 返回 RFC3339 UTC；按天分桶按站点时区；`timeseries` 必须补齐区间内每一天（无数据填 0），环比 `prev=0` 时返回 `null`。
 - **不要忘记文档**：契约、API、架构、设计、部署、README 与 CHANGELOG 是交付物的一部分；改接口不改文档视为未完成。

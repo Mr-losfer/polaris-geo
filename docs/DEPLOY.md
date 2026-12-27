@@ -44,7 +44,7 @@ docker inspect --format '{{.State.Health.Status}}' polaris-geo
 curl -s http://localhost:8080/api/v1/system/status
 ```
 
-- 访问 `http://<服务器 IP>:8080` 完成首次初始化。
+- 访问 `http://<服务器 IP>:8080/admin` 完成首次初始化；`http://<服务器 IP>:8080/` 为公开的 SEO/GEO 首页。
 - 数据持久化在命名卷 `polaris-geo-data`（容器内 `/app/data`）。
 - 修改 `.env` 中的 `POLARIS_PORT` 可改宿主机端口；若前面有反向代理，建议端口只绑定内网，如 `127.0.0.1:8080:8080`。
 - 中国境内服务器若拉取 `ghcr.io` 困难，可使用镜像加速或改为本地 `docker compose up -d --build`（构建时可通过 `--build-arg GOPROXY=https://goproxy.cn,direct` 加速 Go 模块下载）。

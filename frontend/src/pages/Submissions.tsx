@@ -692,14 +692,19 @@ export function Submissions() {
                         {settings?.indexnow_key && <CopyButton text={settings.indexnow_key} label="复制 IndexNow Key" />}
                       </div>
                       <div className="submission-key-row">
-                        <span className="submission-key-label">keyLocation</span>
+                        <span className="submission-key-label">固定验证地址</span>
                         <code className="mono submission-key-value" title={settings?.indexnow_key_location || ''}>
                           {settings?.indexnow_key_location || '—'}
                         </code>
                         {settings?.indexnow_key_location && (
-                          <CopyButton text={settings.indexnow_key_location} label="复制 keyLocation" />
+                          <CopyButton text={settings.indexnow_key_location} label="复制固定验证地址" />
                         )}
                       </div>
+                    </div>
+                    <div className="submission-key-note">
+                      系统同时托管 <code className="code-inline">/indexnow.txt</code>、
+                      <code className="code-inline">/indexnow-key.txt</code> 与{' '}
+                      <code className="code-inline">/{'{key}'}.txt</code>，可直接通过 IndexNow 官方校验。
                     </div>
                     <Field
                       label="自定义 Key（可选）"

@@ -4,6 +4,20 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.5] - 2026-12-27
+
+### Added
+
+- **公开首页**：`GET /` 改为服务端渲染的 SEO/GEO 首页（品牌介绍、四项能力、最新已发布文章、WebSite / Organization / WebPage JSON-LD、canonical / OG / Twitter Card、可选 `/t.js` 统计），不再直接展示后台登录页。
+- **管理后台迁移 `/admin`**：后台所有路由位于 `/admin/*`（`/admin/login`、`/admin/articles`、`/admin/settings/ai` 等）；旧路径 `/login`、`/articles`、`/keywords`、`/links`、`/analytics`、`/submissions`、`/settings` 301 重定向到 `/admin` 前缀。
+- **IndexNow 固定可发现路径**：新增 `/indexnow.txt` 与 `/indexnow-key.txt`（同时保留 `/{key}.txt`），提交时 `keyLocation` 指向 `{site_url}/indexnow.txt`。
+- **BingSiteAuth.xml 托管**：站点设置新增 `bing_site_auth`，配置后自动在 `/BingSiteAuth.xml` 输出；未配置返回 404。
+- 未知路径统一返回真正的 404（不再被 SPA 回退吞掉，避免站长验证文件误判 200）。
+
+### Fixed
+
+- 百度 `401 site error`、Bing `NotAuthorized` 等失败现在会返回可操作的中文诊断提示（不含密钥明文）。
+
 ## [0.1.4] - 2026-12-26
 
 ### Fixed

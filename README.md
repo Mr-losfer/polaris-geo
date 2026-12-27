@@ -20,7 +20,7 @@ Polaris GEO 帮你在一个自托管的控制台里完成：**用 AI 批量生�
 ### 关键词与内容管理
 - 关键词库：意图分类（informational / commercial / transactional / brand）、优先级、目标 URL、多语言 locale、批量导入。
 - 文章管理：草稿 / 已发布 / 失败状态，Markdown 编辑与实时预览，一键发布 / 下线，每篇文章的浏览量与点击量。
-- SEO 公开层：`/blog/:slug` 服务端渲染（canonical、OG、Twitter Card、JSON-LD、相关文章、CTA 按钮），自动生成 `/sitemap.xml`、`/robots.txt`、`/llms.txt`。
+- SEO 公开层：`/` 服务端渲染的公开首页（品牌介绍、能力说明、最新文章、JSON-LD）、`/blog/:slug` 服务端渲染文章页（canonical、OG、Twitter Card、JSON-LD、相关文章、CTA 按钮），自动生成 `/sitemap.xml`、`/robots.txt`、`/llms.txt`；管理后台独立在 `/admin`。
 
 ### 数据与追踪
 - 自托管追踪脚本 `/t.js`：一行 `<script>` 接入，自动记录 PV、UV、来源、设备、AI 引擎。
@@ -30,7 +30,7 @@ Polaris GEO 帮你在一个自托管的控制台里完成：**用 AI 批量生�
 - 统计面板：PV/UV/点击/AI 来源占比 KPI 与环比、按天趋势、来源与引擎占比、Top 文章 / 链接 / 关键词、访问明细与筛选。
 
 ### 收录提交（多引擎对接与自动提交）
-- **免配置通道**：IndexNow（系统自动生成 32 位 key 并公开托管 `/<key>.txt`，一次通知 Bing / Yandex / Naver / Seznam / Yep 等成员）、百度自动推送 JS（公开文章页自动注入官方 `push.js`）、自动更新的 `/sitemap.xml`。
+- **免配置通道**：IndexNow（系统自动生成 32 位 key，固定托管在 `/indexnow.txt`、`/indexnow-key.txt` 与 `/{key}.txt`，一次通知 Bing / Yandex / Naver / Seznam / Yep 等成员）、百度自动推送 JS（公开文章页自动注入官方 `push.js`）、自动更新的 `/sitemap.xml`。
 - **Token / API Key 通道**：百度普通收录 API、Bing URL Submission API、Google Indexing API（Service Account OAuth2）、360 搜索主动推送，以及自定义 Webhook（可适配搜狗、神马、自建分发服务）。
 - **自动化**：文章发布/更新后异步提交，定时补提交失败引擎；按 URL + 引擎 + 更新时间去重，避免重复消耗配额；支持手动批量提交与单引擎连通测试。
 - **提交统计**：后台「收录提交」与统计面板展示 KPI、按引擎分布、按天趋势、提交日志（时间/URL/触发方式/状态/HTTP/消息）。
@@ -94,9 +94,9 @@ docker run -d --name polaris-geo --restart unless-stopped \
 
 检查运行状态：`docker ps --filter name=polaris-geo`、`curl -s http://localhost:8080/api/v1/system/status`。
 
-打开 `http://localhost:8080`，按以下步骤完成首次配置：
+`http://localhost:8080` 是公开的 SEO/GEO 首页，管理后台入口为 `http://localhost:8080/admin`。按以下步骤完成首次配置：
 
-1. **初始化管理员**：首次访问会进入初始化页，设置管理员用户名与密码（也可在 `.env` 中通过 `POLARIS_ADMIN_USER` / `POLARIS_ADMIN_PASSWORD` 预先指定）。
+1. **初始化管理员**：首次访问 `/admin` 会进入初始化页，设置管理员用户名与密码（也可在 `.env` 中通过 `POLARIS_ADMIN_USER` / `POLARIS_ADMIN_PASSWORD` 预先指定）。
 2. **配置 AI**：进入「设置 → AI 配置」，填写 Base URL（如 `https://api.openai.com/v1`）、API Key、模型名，点击「测试连接」确认可用后保存。
 3. **配置站点**：进入「设置 → 站点与品牌」，填写站点名称、站点 URL（如 `https://geo.example.com`，用于生成 canonical 与 sitemap）、品牌名与默认 CTA。
 4. **添加关键词并生成第一篇 GEO 文章**：进入「关键词库」添加 1–5 个目标关键词 → 点击「生成文章」（或到「文章管理 → AI 生成」选择关键词、角度、篇幅）→ 预览并编辑正文 → 发布。
@@ -150,6 +150,8 @@ cd backend && go vet ./... && go test ./...
 
 | 路径 | 说明 |
 |---|---|
+| `/` | 公开首页（服务端渲染）：品牌介绍、GEO 能力说明、最新已发布文章、WebSite/Organization/WebPage JSON-LD；`site.tracking_enabled` 开启时注入 `/t.js`。 |
+| `/admin`、`/admin/*` | 管理后台 SPA（登录、文章、关键词、链接、统计、设置）。旧路径 `/login`、`/articles` 等会 301 到 `/admin` 前缀。 |
 | `/t.js` | 公开追踪脚本（缓存 5 分钟）。自动记录 pageview，暴露 `window.Polaris.track` 用于点击埋点。 |
 | `/api/v1/track` | 公开上报接口（POST JSON），按 IP 限流；浏览器优先用 `sendBeacon`。 |
 | `/api/v1/track/px.gif` | 像素上报接口（1×1 GIF），用于不支持 JS 的场景。 |
@@ -158,6 +160,8 @@ cd backend && go vet ./... && go test ./...
 | `/robots.txt` | 允许抓取，封禁 `/api/` 与 `/go/`，声明 sitemap 地址。 |
 | `/llms.txt` | 面向大模型的站点说明与最新 50 篇已发布文章索引（Markdown 格式）。 |
 | `/go/:slug`、`/r/:slug` | 短链跳转（301/302），记录点击并追加 UTM；过期或禁用返回简洁 404 页。 |
+| `/indexnow.txt`、`/indexnow-key.txt`、`/{key}.txt` | IndexNow 域名所有权验证文件（返回当前 key 原文）。 |
+| `/BingSiteAuth.xml` | Bing 站长验证文件；在「设置 → 站点与品牌」粘贴验证 XML 后自动托管，未配置返回 404。 |
 
 ## 接入第三方 AI
 

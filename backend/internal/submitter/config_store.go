@@ -124,12 +124,11 @@ func ActiveSubmitEngines(st *store.Store) []string {
 	return out
 }
 
-// IndexNowKeyLocation 返回供搜索引擎验证域名所有权的公开 key 文件地址。
+// IndexNowKeyLocation 返回 IndexNow 固定验证文件地址（site_url + "/indexnow.txt"）。
 func IndexNowKeyLocation(st *store.Store) string {
 	site := strings.TrimRight(strings.TrimSpace(st.StringSetting("site.url", "")), "/")
-	key := strings.TrimSpace(st.StringSetting(KeyIndexNowKey, ""))
-	if site == "" || key == "" {
+	if site == "" {
 		return ""
 	}
-	return site + "/" + key + ".txt"
+	return site + "/indexnow.txt"
 }

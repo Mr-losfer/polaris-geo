@@ -49,7 +49,7 @@ func TestIndexNowPayload(t *testing.T) {
 	if got.Host != "example.com" || got.Key != "0123456789abcdef0123456789abcdef" {
 		t.Errorf("payload host/key=%q/%q", got.Host, got.Key)
 	}
-	if got.KeyLocation != "https://example.com/0123456789abcdef0123456789abcdef.txt" {
+	if got.KeyLocation != "https://example.com/indexnow.txt" {
 		t.Errorf("keyLocation=%q", got.KeyLocation)
 	}
 	if len(got.URLList) != 2 || got.URLList[0] != urls[0] {
@@ -173,6 +173,67 @@ func TestBingAPIBatchAndErrors(t *testing.T) {
 		if status == 429 && !strings.Contains(err.Error(), "429") {
 			t.Errorf("429 error should be readable: %v", err)
 		}
+	}
+}
+
+func TestBaiduAPIAuthDiagnostics(t *testing.T) {
+	const token = "baidu-secret-token-999"
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":401,"message":"site error","token":"` + token + `"}`))
+	}))
+	defer bad.Close()
+
+	_, err := Submit(context.Background(), EngineBaiduAPI, EngineConfig{
+		SiteURL: "https://example.com", BaiduToken: token, BaiduEndpoint: bad.URL,
+	}, []string{"https://example.com/blog/a"})
+	if err == nil {
+		t.Fatal("expected baidu auth error")
+	}
+	const guide = "百度 token 与站点不匹配：请确认该 token 属于已验证站点，且「站点与品牌」中的站点 URL 与百度搜索资源平台验证的站点一致。"
+	if !strings.Contains(err.Error(), guide) {
+		t.Errorf("baidu 401 diagnostic missing: %v", err)
+	}
+	if strings.Contains(err.Error(), token) {
+		t.Errorf("baidu token leaked: %v", err)
+	}
+}
+
+func TestBingAPIAuthDiagnostics(t *testing.T) {
+	const apiKey = "bing-key-abcdef"
+	const guide = "Bing Webmaster API Key 无效或无权限：请在 Bing Webmaster Tools → Settings → API access 重新生成 API key，并确认站点已验证；也可改用免配置的 IndexNow。"
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{name: "401", status: http.StatusUnauthorized, body: `{"error":"unauthorized ` + apiKey + `"}`},
+		{name: "403", status: http.StatusForbidden, body: `{"error":"forbidden ` + apiKey + `"}`},
+		{name: "NotAuthorized", status: http.StatusBadRequest, body: `{"Message":"NotAuthorized ` + apiKey + `"}`},
+		{name: "ErrorCode14", status: http.StatusOK, body: `{"ErrorCode":14,"Message":"InvalidApiKey ` + apiKey + `"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer bad.Close()
+			_, err := Submit(context.Background(), EngineBingAPI, EngineConfig{
+				SiteURL: "https://example.com", BingAPIKey: apiKey, BingEndpoint: bad.URL,
+			}, []string{"https://example.com/blog/a"})
+			if err == nil {
+				t.Fatal("expected bing auth error")
+			}
+			if !strings.Contains(err.Error(), guide) {
+				t.Errorf("bing diagnostic missing: %v", err)
+			}
+			if strings.Contains(err.Error(), apiKey) {
+				t.Errorf("bing api key leaked: %v", err)
+			}
+		})
 	}
 }
 

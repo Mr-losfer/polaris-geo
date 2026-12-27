@@ -13,6 +13,8 @@ func (s *Server) buildRouter() http.Handler {
 	r := chi.NewRouter()
 	r.Use(s.mwRecoverer, s.mwIP, s.mwLogger, s.mwSecurityHeaders, s.mwCORS, s.mwBodyLimit)
 
+	// Public home page (SSR).
+	r.Get("/", s.handleHome)
 	// Public tracking, redirects and SEO pages (not under /api).
 	r.Get("/t.js", s.handleTJS)
 	r.Get("/go/{slug}", s.handleRedirect)
@@ -21,8 +23,34 @@ func (s *Server) buildRouter() http.Handler {
 	r.Get("/sitemap.xml", s.handleSitemap)
 	r.Get("/robots.txt", s.handleRobots)
 	r.Get("/llms.txt", s.handleLlms)
-	// IndexNow 域名所有权验证文件（/<key>.txt），必须在 SPA fallback 之前注册。
+	// IndexNow 固定验证路径与 Bing 站长验证文件，必须在 /{key}.txt 与 404 之前注册。
+	r.Get("/indexnow.txt", s.handleIndexNowFixed)
+	r.Get("/indexnow-key.txt", s.handleIndexNowFixed)
+	r.Get("/BingSiteAuth.xml", s.handleBingSiteAuth)
+	// IndexNow 域名所有权验证文件（/<key>.txt）保持兼容。
 	r.Get("/{key}.txt", s.handleIndexNowKey)
+
+	// Admin SPA entry and assets.
+	r.Get("/admin", webui.ServeIndex)
+	r.Get("/admin/*", webui.ServeIndex)
+
+	// Legacy admin paths: 301 to /admin prefix, preserving query.
+	redirectToAdmin := func(w http.ResponseWriter, req *http.Request) {
+		target := "/admin" + req.URL.Path
+		if req.URL.RawQuery != "" {
+			target += "?" + req.URL.RawQuery
+		}
+		http.Redirect(w, req, target, http.StatusMovedPermanently)
+	}
+	r.Get("/login", redirectToAdmin)
+	r.Get("/articles", redirectToAdmin)
+	r.Get("/articles/*", redirectToAdmin)
+	r.Get("/keywords", redirectToAdmin)
+	r.Get("/links", redirectToAdmin)
+	r.Get("/analytics", redirectToAdmin)
+	r.Get("/submissions", redirectToAdmin)
+	r.Get("/settings", redirectToAdmin)
+	r.Get("/settings/*", redirectToAdmin)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -108,8 +136,10 @@ func (s *Server) buildRouter() http.Handler {
 			p == "/r" || strings.HasPrefix(p, "/r/"),
 			p == "/blog" || strings.HasPrefix(p, "/blog/"):
 			s.writeNotFoundHTML(w, req)
-		default:
+		case webui.IsAsset(p):
 			webHandler.ServeHTTP(w, req)
+		default:
+			s.writeNotFoundHTML(w, req)
 		}
 	})
 	r.MethodNotAllowed(func(w http.ResponseWriter, req *http.Request) {

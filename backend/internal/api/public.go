@@ -71,6 +71,170 @@ func (s *Server) handleIndexNowKey(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(key))
 }
 
+// handleIndexNowFixed 公开托管固定路径 IndexNow 验证文件：GET /indexnow.txt 与 /indexnow-key.txt。
+func (s *Server) handleIndexNowFixed(w http.ResponseWriter, r *http.Request) {
+	key := strings.TrimSpace(s.st.StringSetting(submitter.KeyIndexNowKey, ""))
+	if key == "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("not found"))
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(key))
+}
+
+// handleBingSiteAuth 托管 Bing 站长验证文件：GET /BingSiteAuth.xml。
+func (s *Server) handleBingSiteAuth(w http.ResponseWriter, r *http.Request) {
+	content := s.st.StringSetting("site.bing_site_auth", "")
+	if strings.TrimSpace(content) == "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("not found"))
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(content))
+}
+
+const defaultHomeDescription = "面向 GEO 与 SEO 的内容增长平台：以结构化、可验证的内容，让搜索引擎与 AI 更准确地理解你的品牌。"
+
+func truncateRunesPlain(s string, max int) string {
+	r := []rune(strings.TrimSpace(s))
+	if max <= 0 || len(r) <= max {
+		return string(r)
+	}
+	return string(r[:max])
+}
+
+// handleHome 渲染公开首页（SSR，不加载管理后台 SPA）。
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+	site := s.loadSiteSettings()
+	base := s.siteBaseURL(r, site)
+	siteName := strings.TrimSpace(site.SiteName)
+	if siteName == "" {
+		siteName = "Polaris GEO"
+	}
+	lang := strings.TrimSpace(site.DefaultLanguage)
+	if lang == "" {
+		lang = "zh-CN"
+	}
+	desc := strings.TrimSpace(site.SiteDescription)
+	metaDesc := desc
+	if metaDesc == "" {
+		metaDesc = defaultHomeDescription
+	}
+	title := siteName
+	if desc != "" {
+		title = siteName + " — " + truncateRunesPlain(desc, 60)
+	}
+	brand := strings.TrimSpace(site.BrandName)
+	if brand == "" {
+		brand = siteName
+	}
+	canonical := base + "/"
+	loc := stats.LoadLocation(site.Timezone)
+
+	items := make([]homeArticleItem, 0, 12)
+	if arts, err := s.st.LatestPublishedArticles(12); err != nil {
+		s.logger.Error("home latest articles query failed", "error", err.Error())
+	} else {
+		for _, a := range arts {
+			excerpt := strings.TrimSpace(a.Excerpt)
+			if excerpt == "" {
+				excerpt = strings.TrimSpace(a.MetaDescription)
+			}
+			if excerpt == "" {
+				excerpt = ai.PlainExcerpt(a.ContentMD, 120)
+			}
+			excerpt = ai.TruncateRunes(excerpt, 120)
+			pub := a.CreatedAt
+			if a.PublishedAt.Valid && a.PublishedAt.Int64 > 0 {
+				pub = a.PublishedAt.Int64
+			}
+			reading := a.ReadingMinutes
+			if reading <= 0 {
+				_, cjk, latin := ai.CountWords(a.ContentMD)
+				reading = ai.ReadingMinutes(cjk, latin)
+			}
+			if reading <= 0 {
+				reading = 1
+			}
+			items = append(items, homeArticleItem{
+				Title:          a.Title,
+				URL:            "/blog/" + url.PathEscape(a.Slug),
+				Excerpt:        excerpt,
+				Date:           time.Unix(pub, 0).In(loc).Format("2006-01-02"),
+				ReadingMinutes: reading,
+			})
+		}
+	}
+
+	schema := map[string]any{
+		"@context": "https://schema.org",
+		"@graph": []any{
+			map[string]any{
+				"@type":       "WebSite",
+				"@id":         canonical + "#website",
+				"name":        siteName,
+				"url":         canonical,
+				"description": metaDesc,
+				"inLanguage":  lang,
+			},
+			map[string]any{
+				"@type":       "Organization",
+				"@id":         canonical + "#organization",
+				"name":        brand,
+				"url":         canonical,
+				"description": metaDesc,
+			},
+			map[string]any{
+				"@type":       "WebPage",
+				"@id":         canonical + "#webpage",
+				"name":        title,
+				"url":         canonical,
+				"description": metaDesc,
+				"isPartOf":    map[string]any{"@id": canonical + "#website"},
+			},
+		},
+	}
+	schemaBytes, err := json.Marshal(schema)
+	if err != nil {
+		s.logger.Error("home schema marshal failed", "error", err.Error())
+		schemaBytes = []byte(`{"@context":"https://schema.org","@graph":[]}`)
+	}
+
+	data := homePageData{
+		Lang:            lang,
+		Title:           title,
+		SiteName:        siteName,
+		MetaDescription: metaDesc,
+		SiteDescription: desc,
+		HeroDescription: metaDesc,
+		Canonical:       canonical,
+		LLMsURL:         base + "/llms.txt",
+		SchemaJS:        template.JS(schemaBytes),
+		Articles:        items,
+		CurrentYear:     time.Now().In(loc).Year(),
+		TrackingEnabled: site.TrackingEnabled,
+		CSS:             template.CSS(homeCSS),
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=120")
+	w.WriteHeader(http.StatusOK)
+	if err := homeTmpl.Execute(w, data); err != nil {
+		s.logger.Error("render home page failed", "error", err.Error())
+	}
+}
+
 func (s *Server) handleBlog(w http.ResponseWriter, r *http.Request) {
 	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
 	if slug == "" {

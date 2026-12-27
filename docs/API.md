@@ -106,11 +106,12 @@ Polaris GEO 的全部 HTTP 接口说明。字段定义、行为与错误约定�
   "default_author": "",
   "default_tone": "专业、克制、可验证",
   "tracking_enabled": true,
-  "timezone": ""
+  "timezone": "",
+  "bing_site_auth": ""
 }
 ```
 
-PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="Polaris GEO"`、`site_url=""`、`default_language="zh-CN"`、`brand_aliases=""`、`default_tone="专业、克制、可验证"`、`tracking_enabled=true`。
+PUT 可只传需要修改的字段（局部更新）。默认值：`site_name="Polaris GEO"`、`site_url=""`、`default_language="zh-CN"`、`brand_aliases=""`、`default_tone="专业、克制、可验证"`、`tracking_enabled=true`、`bing_site_auth=""`（长度上限 8192 字节；填写后在 `/BingSiteAuth.xml` 原样输出）。
 `site_url` 用于生成 canonical、sitemap、llms.txt 的绝对链接，上线前务必填写正确。
 
 ### AI 配置 GET /settings/ai
@@ -568,7 +569,11 @@ data: {"type":"error","message":"上游模型返回 401：API Key 无效"}
 | `/sitemap.xml` | 首页 + 全部已发布文章 + 公开页，`lastmod` 取 `updated_at` |
 | `/robots.txt` | `User-agent: *`、`Allow: /`、`Disallow: /api/`、`Disallow: /go/`、`Sitemap: <site_url>/sitemap.xml` |
 | `/llms.txt` | Markdown 格式：站点名、描述、品牌、最新 50 篇已发布文章（标题 + 绝对链接 + 摘要）、关键链接 |
-| `/` 及其他非 API 路径 | SPA `index.html`（前端路由接管） |
+| `/` | 公开首页（服务端渲染，HTML）：站点名/描述、canonical、OG/Twitter、JSON-LD（WebSite + Organization + WebPage）、四项能力、最新 12 篇已发布文章、页脚资源链接；`site.tracking_enabled=true` 时注入 `/t.js` |
+| `/admin`、`/admin/*` | 管理后台 SPA 入口（`/admin/login` 等）；旧路径 `/login`、`/articles`、`/settings` 等 301 到 `/admin` 前缀 |
+| `/indexnow.txt`、`/indexnow-key.txt`、`/{key}.txt` | IndexNow 域名所有权验证文件，返回当前 key 原文（`text/plain`）；key 为空时 404 |
+| `/BingSiteAuth.xml` | Bing 站长验证文件：配置 `bing_site_auth` 后输出 XML 原文（`application/xml`），未配置 404 |
+| 其他未知路径 | 404 简洁中文页（`noindex, nofollow`），不再回退 `index.html` |
 
 ## 11. curl 实战示例
 

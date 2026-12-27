@@ -42,7 +42,7 @@ function LoginRoute() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/admin">
       <ToastProvider>
         <AuthProvider>
           <Routes>
@@ -63,7 +63,9 @@ export default function App() {
                 <Route path="/settings/account" element={<SettingsAccount />} />
               </Route>
             </Route>
-            <Route path="*" element={<NotFound />} />
+            <Route element={<RequireAuth />}>
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Routes>
         </AuthProvider>
       </ToastProvider>
